@@ -19,7 +19,7 @@
       </div>
 
       <!-- Signup Form Card -->
-      <div class="bg-card rounded-xl shadow-lg border border-border p-6 md:p-8">
+      <div class="bg-background rounded-xl shadow-lg border border-border p-6 md:p-8">
         <form @submit.prevent="handleSignup" class="space-y-4">
           <!-- Name Field -->
           <div class="space-y-2">
@@ -100,14 +100,14 @@
               type="checkbox"
               id="terms"
               v-model="form.acceptTerms"
-              class="w-4 h-4 mt-0.5 rounded border-input bg-background text-primary focus:ring-ring/60 focus:ring-offset-0"
+              class="w-3 h-3 mt-0.5 rounded border-input bg-background text-primary focus:ring-ring/60 focus:ring-offset-0"
               required
             />
             <label for="terms" class="text-xs text-secondary">
               I agree to the
-              <a href="#" class="text-primary hover:text-accent">Terms of Service</a>
+              <a href="#" class="text-primary/80 hover:text-accent">Terms of Service</a>
               and
-              <a href="#" class="text-primary hover:text-accent">Privacy Policy</a>
+              <a href="#" class="text-primary/80 hover:text-accent">Privacy Policy</a>
             </label>
           </div>
 
@@ -125,7 +125,7 @@
           <button
             type="submit"
             :disabled="loading"
-            class="w-full py-3 px-4  bg-muted text-secondary hover:text-primary hover:bg-accent/60  rounded-lg font-medium focus:outline-none focus:ring-2 focus:ring-ring/60 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+            class="w-full py-3 px-4  bg-muted text-primary/80 hover:text-primary hover:bg-accent/60  rounded-lg font-medium focus:outline-none focus:ring-2 focus:ring-ring/60 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
           >
             <span v-if="loading" class="flex items-center justify-center">
               <i class="pi pi-spinner pi-spin mr-2"></i>
@@ -141,7 +141,7 @@
             <div class="w-full border-t border-border"></div>
           </div>
           <div class="relative flex justify-center text-sm">
-            <span class="px-2 bg-card text-secondary">Or sign up with</span>
+            <span class="px-2 bg-background text-secondary">Or sign up with</span>
           </div>
         </div>
 
@@ -149,14 +149,14 @@
         <div class="grid grid-cols-2 gap-3">
           <button
             type="button"
-            class="flex items-center justify-center py-2.5 px-4 border border-input rounded-lg  bg-muted text-secondary hover:text-primary hover:bg-accent/60  transition-colors"
+            class="flex items-center justify-center py-2.5 px-4 border border-input rounded-lg  bg-muted text-primary/80 hover:text-primary hover:bg-accent/60  transition-colors"
           >
             <i class="pi pi-google mr-2"></i>
             <span class="text-sm font-medium">Google</span>
           </button>
           <button
             type="button"
-            class="flex items-center justify-center py-2.5 px-4 border border-input rounded-lg bg-muted text-secondary hover:text-primary hover:bg-accent/60   transition-colors"
+            class="flex items-center justify-center py-2.5 px-4 border border-input rounded-lg bg-muted text-primary/80 hover:text-primary hover:bg-accent/60   transition-colors"
           >
             <i class="pi pi-apple mr-2"></i>
             <span class="text-sm font-medium">Apple</span>
@@ -165,11 +165,11 @@
       </div>
 
       <!-- Login Link -->
-      <p class="text-center mt-6 text-secondary">
+      <p class="text-center mt-6 text-secondary text-sm">
         Already have an account?
         <router-link
           to="/login"
-          class="text-primary hover:text-accent font-medium transition-colors"
+          class="text-primary/80 hover:text-accent font-medium transition-colors"
         >
           Sign in
         </router-link>

@@ -10,7 +10,7 @@
   --color-primary-foreground: hsl(0 0% 100%);
   
   /* Secondary: Soft Slate Blue (derived from Primary) */
-  --color-secondary: hsl(223 30% 80%); 
+  --color-secondary: hsl(223 30% 70%); 
   --color-secondary-foreground: hsl(223 45% 25%);
   
   /* WhatsApp Green Brand Color */
@@ -20,8 +20,12 @@
   /* WhatsApp Accent Green */
   --color-accent: hsl(142.1 70% 45%);
   --color-accent-foreground: hsl(142.1 35% 60%);
+
+    /* WhatsApp Accent Green */
+    --color-destructive: hsl(0, 75%, 50%);           /* main red */
+  --color-destructive-foreground: hsl(0, 100%, 98%); 
   
-  --color-muted: hsl(223 15% 95%);
+  --color-muted: hsl(223 15% 90%);
   --color-muted-foreground: hsl(223 20% 45%);
 
   --color-popover: hsl(240 5% 96%);

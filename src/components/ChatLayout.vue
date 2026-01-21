@@ -7,17 +7,17 @@
       class="w-full h-full  rounded-none md:rounded-xl overflow-hidden flex flex-col"
     >
       <!-- Header with Theme Toggle -->
-      <div class="flex items-center justify-between px-4 py-3 border-b border-secondary/20 bg-surface">
+      <div class="flex items-center justify-between px-4 pb-3 border-b border-secondary/20 bg-surface">
         <div class="flex items-center gap-3">
           <h1 class="text-xl font-bold text-primary">Group Lending</h1>
         </div>
-        <button
+        <!-- <button
           @click="themeStore.toggleTheme()"
           class="p-2 rounded-lg hover:bg-muted transition-colors"
           :aria-label="themeStore.isDark ? 'Switch to light mode' : 'Switch to dark mode'"
         >
           <i :class="themeStore.isDark ? 'pi pi-sun' : 'pi pi-moon'"></i>
-        </button>
+        </button> -->
       </div>
 
       <!-- Chat Content Area -->

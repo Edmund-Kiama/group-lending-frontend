@@ -66,13 +66,13 @@
               <input
                 type="checkbox"
                 v-model="form.rememberMe"
-                class="w-4 h-4 rounded border-muted bg-muted text-accent/60 focus:ring-ring/60 focus:ring-offset-0"
+                class="w-3 h-3 rounded border-muted bg-muted text-accent/60 focus:ring-ring/60 focus:ring-offset-0"
               />
-              <span class="text-sm text-secondary">Remember me</span>
+              <span class="text-xs text-secondary">Remember me</span>
             </label>
             <router-link
               to="/reset-password"
-              class="text-sm text-primary/80 hover:text-accent/60 font-medium transition-colors"
+              class="text-xs text-primary/80 hover:text-accent/60 font-medium transition-colors"
             >
               Forgot password?
             </router-link>
@@ -87,7 +87,7 @@
           <button
             type="submit"
             :disabled="loading"
-            class="w-full py-3 px-4 bg-muted text-secondary hover:text-primary hover:bg-accent/60  rounded-lg font-medium transition-all duration-200"
+            class="w-full py-3 px-4 bg-muted text-primary/80 hover:text-primary hover:bg-accent/60  rounded-lg font-medium transition-all duration-200"
           >
             <span v-if="loading" class="flex items-center justify-center">
               <i class="pi pi-spinner pi-spin mr-2"></i>
@@ -103,7 +103,7 @@
             <div class="w-full border-t border-border"></div>
           </div>
           <div class="relative flex justify-center text-sm">
-            <span class="px-2 bg-card text-secondary">Or continue with</span>
+            <span class="px-2 bg-background text-secondary">Or continue with</span>
           </div>
         </div>
 
@@ -111,14 +111,14 @@
         <div class="grid grid-cols-2 gap-3">
           <button
             type="button"
-            class="flex items-center justify-center py-2.5 px-4 border border-input rounded-lg bg-muted text-secondary hover:text-primary hover:bg-accent/60 transition-colors"
+            class="flex items-center justify-center py-2.5 px-4 border border-input rounded-lg bg-muted text-primary/80 hover:text-primary hover:bg-accent/60 transition-colors"
           >
             <i class="pi pi-google mr-2"></i>
             <span class="text-sm font-medium">Google</span>
           </button>
           <button
             type="button"
-            class="flex items-center justify-center py-2.5 px-4 border border-input rounded-lg bg-muted text-secondary hover:text-primary hover:bg-accent/60 transition-colors"
+            class="flex items-center justify-center py-2.5 px-4 border border-input rounded-lg bg-muted text-primary/80 hover:text-primary hover:bg-accent/60 transition-colors"
           >
             <i class="pi pi-apple mr-2"></i>
             <span class="text-sm font-medium">Apple</span>
@@ -127,7 +127,7 @@
       </div>
 
       <!-- Sign Up Link -->
-      <p class="text-center mt-6 text-secondary">
+      <p class="text-center mt-6 text-secondary text-sm">
         Don't have an account?
         <router-link
           to="/signup"

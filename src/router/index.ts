@@ -27,6 +27,47 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../components/ChatLayout.vue'),
     meta: { requiresAuth: false },
   },
+  {
+    path: '/meetings',
+    name: 'Meetings',
+    component: () => import('../components/ChatLayout.vue'),
+    meta: { requiresAuth: false },
+  },
+  {
+    path: '/invites',
+    name: 'Invites',
+    component: () => import('../components/ChatLayout.vue'),
+    meta: { requiresAuth: false },
+  },
+  {
+    path: '/elections',
+    name: 'Elections',
+    component: () => import('../components/ChatLayout.vue'),
+    meta: { requiresAuth: false },
+  },
+  {
+    path: '/notifications',
+    name: 'Notifications',
+    component: () => import('../components/ChatLayout.vue'),
+    meta: { requiresAuth: false },
+  },
+  {
+    path: '/profile',
+    name: 'Profile',
+    meta: { requiresAuth: false },
+    children: [
+      {
+        path: '',
+        name: 'profile.home',
+        component: () => import('../components/ChatLayout.vue'),
+      },
+      {
+        path: 'settings', // /profile/settings
+        name: 'profile.settings',
+        component: () => import('../components/ChatLayout.vue'),
+      },
+    ],
+  },
 ]
 
 const router = createRouter({

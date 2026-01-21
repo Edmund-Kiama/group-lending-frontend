@@ -31,12 +31,14 @@
         <div
       v-for="(item, index) in menuItems"
       :key="index"
-      class="flex items-center justify-start gap-3 px-4 py-2 hover:bg-primary/10 cursor-pointer transition-colors"
+      class="flex items-center text-sm justify-start gap-3 px-4 py-2 hover:bg-primary/10 cursor-pointer transition-colors"
       @click="item.action"
     >
-      <i :class="['pi', item.icon, 'transition-colors', 'duration-300']"></i>
-      <span class="text-sm" :class="item.textColor">{{ item.label }}</span>
+      <i :class="['pi', item.icon,item.textColor, 'transition-colors', 'duration-300']"></i>
+
+      <span class="text-xs" :class="item.textColor">{{ item.label }}</span>
     </div>
+
         </div>
       </div>
     </div>
@@ -136,7 +138,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useThemeStore } from '@/stores/theme.store'
+import { useAuthStore } from '@/stores/auth.store'
 import type { Chat, CurrentUser } from '../lib/typings/index.typings'
 import { currentUser as currentUserData, mockAPI } from '../lib/mockData'
 
@@ -145,6 +150,9 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const router = useRouter()
+const authStore = useAuthStore()
+const themeStore = useThemeStore()
 
 const emit = defineEmits<{
   'select-chat': [chat: Chat]
@@ -154,7 +162,6 @@ const currentUser = ref<CurrentUser>(currentUserData)
 const chats = ref<Chat[]>([])
 const searchQuery = ref('')
 const isLoading = ref(true)
-const isDark = ref(false)
 const isShowOptions = ref(false)
 
 const filteredChats = computed(() => {
@@ -178,15 +185,6 @@ const loadChats = async () => {
   }
 }
 
-const toggleTheme = () => {
-  isDark.value = !isDark.value
-  if (isDark.value) {
-    document.documentElement.classList.add('dark')
-  } else {
-    document.documentElement.classList.remove('dark')
-  }
-  localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
-}
 
 const toggleShowOptions = (e: Event) => {
   e.stopPropagation()
@@ -197,52 +195,46 @@ const closeMenu = () => {
   isShowOptions.value = false
 }
 
-const menuItems = [
+function logout() {
+  authStore.logout()
+  router.push('/login')
+}
+
+
+const menuItems = computed(() =>[
 {
     label: 'Profile',
     icon: 'pi-user',
-    action: () => console.log('Profile clicked'),
+    action: () => router.push('/profile'),
     textColor: ''
   },
   {
-    label: isDark.value ? 'Light Mode' : 'Dark Mode',
-    icon: isDark.value ? 'pi-sun' : 'pi-moon',
-    action: toggleTheme,
+    label: themeStore.isDark ? 'Light Mode' : 'Dark Mode',
+    icon: themeStore.isDark ? 'pi-sun' : 'pi-moon',
+    action: themeStore.toggleTheme,
     textColor: 'text-primary'
   },
   {
     label: 'Settings',
     icon: 'pi-cog',
-    action: () => console.log('Settings clicked'),
+    action: () => router.push('/settings'),
     textColor: ''
   },
   {
     label: 'Log Out',
     icon: 'pi-sign-out',
-    action: () => console.log('Log Out clicked'),
-    textColor: ''
+    action: logout,
+    textColor: themeStore.isDark ? 'text-destructive' : 'text-destructive'
   }
-]
+])
+
+
 
 onMounted(() => {
   window.addEventListener('click', closeMenu)
-
-  // Check for saved theme preference or system preference
-  const savedTheme = localStorage.getItem('theme')
-  if (savedTheme) {
-    isDark.value = savedTheme === 'dark'
-  } else {
-    isDark.value = window.matchMedia('(prefers-color-scheme: dark)').matches
-  }
-  
-  // Apply theme
-  if (isDark.value) {
-    document.documentElement.classList.add('dark')
-  } else {
-    document.documentElement.classList.remove('dark')
-  }
-
   loadChats()
 })
+
+
 </script>
 
