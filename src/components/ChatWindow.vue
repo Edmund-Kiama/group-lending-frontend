@@ -10,7 +10,7 @@
         <i 
           class="pi pi-comments text-accent text-5xl" 
         ></i>
-        <h2 class="text-2xl font-light text-secondary mb-2">Group Lenders</h2>
+        <h2 class="text-2xl font-light text-secondary mb-2">Group Lending</h2>
         <p class="text-muted max-w-md">
           Select a conversation from the sidebar to start chatting with your groups.
         </p>
@@ -190,21 +190,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import type { Chat, Message } from '../lib/typings/index.typings'
 import { mockAPI } from '../lib/mockData'
+import { useThemeStore } from '@/stores/theme.store'
 
 interface Props {
   chat: Chat | null
 }
 
 const props = defineProps<Props>()
+const themeStore = useThemeStore()
 
 const messageInput = ref('')
 const messages = ref<Message[]>([])
 const messagesContainer = ref<HTMLElement | null>(null)
 const isTyping = ref(false)
-const isDark = ref(false)
 
 const groupedMessages = computed(() => {
   const groups: Record<string, Message[]> = {}
@@ -288,13 +289,5 @@ watch(
     await loadMessages()
   },
 )
-
-onMounted(() => {
-  isDark.value = document.documentElement.classList.contains('dark')
-  const observer = new MutationObserver(() => {
-    isDark.value = document.documentElement.classList.contains('dark')
-  })
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-})
 </script>
 

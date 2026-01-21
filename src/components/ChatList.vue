@@ -198,6 +198,12 @@ const closeMenu = () => {
 }
 
 const menuItems = [
+{
+    label: 'Profile',
+    icon: 'pi-user',
+    action: () => console.log('Profile clicked'),
+    textColor: ''
+  },
   {
     label: isDark.value ? 'Light Mode' : 'Dark Mode',
     icon: isDark.value ? 'pi-sun' : 'pi-moon',
