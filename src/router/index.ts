@@ -24,31 +24,31 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'Chat',
-    component: () => import('../components/ChatLayout.vue'),
+    component: () => import('../components/pages/main/ChatLayout.vue'),
     meta: { requiresAuth: false },
   },
   {
     path: '/meetings',
     name: 'Meetings',
-    component: () => import('../components/ChatLayout.vue'),
+    component: () => import('../components/pages/main/ChatLayout.vue'),
     meta: { requiresAuth: false },
   },
   {
     path: '/invites',
     name: 'Invites',
-    component: () => import('../components/ChatLayout.vue'),
+    component: () => import('../components/pages/main/ChatLayout.vue'),
     meta: { requiresAuth: false },
   },
   {
     path: '/elections',
     name: 'Elections',
-    component: () => import('../components/ChatLayout.vue'),
+    component: () => import('../components/pages/main/ChatLayout.vue'),
     meta: { requiresAuth: false },
   },
   {
     path: '/notifications',
     name: 'Notifications',
-    component: () => import('../components/ChatLayout.vue'),
+    component: () => import('../components/pages/main/ChatLayout.vue'),
     meta: { requiresAuth: false },
   },
   {
@@ -59,12 +59,12 @@ const routes: RouteRecordRaw[] = [
       {
         path: '',
         name: 'profile.home',
-        component: () => import('../components/ChatLayout.vue'),
+        component: () => import('../components/pages/profile/Profile.vue'),
       },
       {
         path: 'settings', // /profile/settings
         name: 'profile.settings',
-        component: () => import('../components/ChatLayout.vue'),
+        component: () => import('../components/pages/main/ChatLayout.vue'),
       },
     ],
   },

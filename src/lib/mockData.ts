@@ -10,6 +10,7 @@ export const currentUser: CurrentUser = {
   avatar: 'https://ui-avatars.com/api/?name=John+Doe&background=random',
   email: 'john@example.com',
   status: 'online',
+  role: "member"
 }
 
 // Mock Users (matching User model)

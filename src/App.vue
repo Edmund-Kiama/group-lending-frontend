@@ -1,8 +1,8 @@
 <template>
     <div class="flex w-full h-screen">
-    <MiniNav v-if="showSidebar" class="h-full shrink-0" />
-    <div class="flex-1 h-full">
-      <RouterView />
+    <MiniNav v-if="showSidebar" class="h-full shrink-0 sticky top-0" />
+    <div class="flex-1 h-full overflow-hidden">
+      <RouterView class="h-full overflow-y-auto" />
     </div>
   </div>
 </template>

@@ -66,16 +66,16 @@
    <div class="flex flex-col gap-2">
     <div
       v-for="message in group"
-      :key="message.id"
+      :key="message?.id"
       :class="[
         'flex',
-        message.isOwnMessage ? 'justify-end' : 'justify-start'
+        message?.isOwnMessage ? 'justify-end' : 'justify-start'
       ]"
     >
       <div
         :class="[
           'max-w-[65%] rounded-lg px-3 py-2 relative',
-          message.isOwnMessage
+          message?.isOwnMessage
             ? 'bg-accent/40 text-primary'
             : 'bg-muted/70 text-primary',
         ]"
@@ -191,8 +191,8 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
-import type { Chat, Message } from '../lib/typings/index.typings'
-import { mockAPI } from '../lib/mockData'
+import type { Chat, Message } from '../../../lib/typings/index.typings'
+import { mockAPI } from '../../../lib/mockData'
 import { useThemeStore } from '@/stores/theme.store'
 
 interface Props {

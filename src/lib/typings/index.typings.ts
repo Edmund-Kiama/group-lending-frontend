@@ -190,4 +190,5 @@ export interface CurrentUser {
   avatar: string
   email: string
   status: 'online' | 'offline' | 'away'
+  role: 'member' | 'admin'
 }

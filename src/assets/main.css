@@ -42,6 +42,40 @@
   --font-sans: "Montserrat", ui-sans-serif, system-ui;
 }
 
+/* Global Scrollbar Styles */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(223 15% 90%);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(223 30% 70%);
+  border-radius: 4px;
+  transition: background-color 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(223 45% 45%);
+}
+
+/* Dark mode scrollbar */
+.dark ::-webkit-scrollbar-track {
+  background: hsl(233 10% 25%);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: hsl(233 15% 40%);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: hsl(233 15% 55%);
+}
+
 @layer base {
     .dark {
       /* Background: A deep charcoal-navy */

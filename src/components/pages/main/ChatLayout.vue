@@ -35,13 +35,6 @@
           <ChatWindow :chat="selectedChat" />
         </div>
 
-        <!-- Members Sidebar -->
-        <MembersSidebar
-          :is-open="isMembersSidebarOpen"
-          :members="selectedChat?.members || []"
-          @close="isMembersSidebarOpen = false"
-        />
-
         <!-- Mobile Back Button -->
         <button
           v-if="selectedChat"
@@ -64,10 +57,9 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { Chat } from '../lib/typings/index.typings'
-import ChatList from '../components/ChatList.vue'
-import ChatWindow from '../components/ChatWindow.vue'
-import MembersSidebar from '../components/MembersSidebar.vue'
+import type { Chat } from '../../../lib/typings/index.typings'
+import ChatList from './ChatList.vue'
+import ChatWindow from './ChatWindow.vue'
 import { useThemeStore } from '@/stores/theme.store'
 
 const themeStore = useThemeStore()
