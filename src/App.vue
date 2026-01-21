@@ -1,16 +1,14 @@
 <template>
   <div
-    class="h-screen bg-secondary-200 dark:bg-primary-900 flex items-center justify-center p-0 md:p-4"
+    class="h-screen bg-background flex items-center justify-center p-0 md:p-4"
   >
-
-  <div class="bg-greenbutton h-full text-primary">hello</div>
     <!-- Main Container -->
     <div
-      class="w-full h-full max-w-450 bg-surface dark:bg-primary-900 rounded-none md:rounded-xl shadow-2xl overflow-hidden flex"
+      class="w-full h-full  rounded-none md:rounded-xl overflow-hidden flex"
     >
       <!-- Chat List Sidebar -->
       <div
-        class="w-full md:w-100 shrink-0 border-r border-secondary-200 dark:border-primary-700 h-full"
+        class="w-full md:w-100 shrink-0 border-r border-secondary/20 h-full"
         :class="{ 'hidden md:flex': selectedChat }"
       >
         <ChatList :selected-chat="selectedChat" @select-chat="handleSelectChat" />
@@ -81,16 +79,8 @@ const handleSelectChat = (chat: Chat) => {
   border-radius: 3px;
 }
 
-.dark ::-webkit-scrollbar-thumb {
-  background: #475569;
-}
-
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #64748b;
 }
 
 /* Smooth animations */
@@ -121,3 +111,4 @@ const handleSelectChat = (chat: Chat) => {
   animation: slideIn 0.3s ease-out;
 }
 </style>
+

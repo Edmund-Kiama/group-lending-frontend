@@ -5,28 +5,32 @@
   --color-background: hsl(0 0% 100%);
   --color-foreground: hsl(240 10% 3.9%);
   
+  /* Primary: Dark Navy */
   --color-primary: hsl(223 45% 15%);
   --color-primary-foreground: hsl(0 0% 100%);
   
-  --color-greenbutton: hsl(142.1 76.2% 36.3%);
-  --color-greenbutton-foreground: hsl(355.7 100% 97.3%);
+  /* Secondary: Soft Slate Blue (derived from Primary) */
+  --color-secondary: hsl(223 30% 80%); 
+  --color-secondary-foreground: hsl(223 45% 25%);
   
-  --color-secondary: hsl(240 4.8% 95.9%);
-  --color-secondary-foreground: hsl(240 5.9% 10%);
+  /* WhatsApp Green Brand Color */
+  --color-greenbutton: hsl(142.1 70% 45%); 
+  --color-greenbutton-foreground: hsl(0 0% 100%);
   
-  --color-muted: hsl(240 4.8% 95.9%);
-  --color-muted-foreground: hsl(240 3.8% 46.1%);
+  /* WhatsApp Accent Green */
+  --color-accent: hsl(142.1 70% 45%);
+  --color-accent-foreground: hsl(142.1 35% 60%);
   
-  --color-accent: hsl(240 4.8% 95.9%);
-  --color-accent-foreground: hsl(240 5.9% 10%);
+  --color-muted: hsl(223 15% 95%);
+  --color-muted-foreground: hsl(223 20% 45%);
+
+  --color-popover: hsl(240 5% 96%);
+  --color-popover-foreground: hsl(240 10% 3.9%);
   
-  --color-destructive: hsl(0 84.2% 60.2%);
-  --color-destructive-foreground: hsl(0 0% 98%);
-  
-  --color-border: hsl(240 5.9% 90%);
-  --color-input: hsl(240 5.9% 90%);
-  --color-ring: hsl(142.1 76.2% 36.3%);
-  
+  --color-border: hsl(223 20% 90%);
+  --color-input: hsl(223 20% 90%);
+  --color-ring: hsl(142.1 70% 45%);
+
   --radius-lg: 0.5rem;
   --radius-md: calc(0.5rem - 2px);
   --radius-sm: calc(0.5rem - 4px);
@@ -35,14 +39,38 @@
 }
 
 @layer base {
-  /* Handle dark mode variables */
-  .dark {
-    --color-background: hsl(233 15% 19%);
-    --color-foreground: hsl(0 0% 100%);
-    --color-primary: hsl(0 0% 100%);
-    --color-primary-foreground: hsl(223 45% 15%);
-    /* ... add other dark mode overrides here ... */
-  }
+    .dark {
+      /* Background: A deep charcoal-navy */
+      --color-background: hsl(233 15% 12%);
+      --color-foreground: hsl(0 0% 98%);
+  
+      /* Primary: In dark mode, Primary usually flips to white/off-white */
+      --color-primary: hsl(0 0% 100%);
+      --color-primary-foreground: hsl(233 15% 12%);
+  
+      /* Secondary: A muted navy-grey to complement the deep background */
+      --color-secondary: hsl(0 0% 55%);
+      --color-secondary-foreground: hsl(0 0% 98%);
+  
+      /* WhatsApp Green: Slightly more vibrant for dark mode contrast */
+      --color-greenbutton: hsl(142.1 70% 50%);
+      --color-greenbutton-foreground: hsl(0 0% 100%);
+  
+      --color-accent: hsl(142.1 70% 50%);
+      --color-accent-foreground: hsl(0 0% 100%);
+  
+      /* Popover/Cards: Slightly lighter than the background to create elevation */
+      --color-popover: hsl(233 15% 18%);
+      --color-popover-foreground: hsl(0 0% 98%);
+      
+      --color-muted: hsl(233 10% 25%);
+      --color-muted-foreground: hsl(233 10% 70%);
+  
+      --color-border: hsl(233 15% 25%);
+      --color-input: hsl(233 15% 25%);
+      --color-ring: hsl(142.1 70% 50%);
+    }
+  
 
   * {
     @apply border-border;

@@ -1,18 +1,18 @@
 <template>
   <div
-    class="h-full bg-surface dark:bg-primary-900 border-l border-secondary-200 dark:border-primary-700 flex flex-col transition-all duration-300"
+    class="h-full bg-surface  flex flex-col transition-all duration-300"
     :class="isOpen ? 'w-80' : 'w-0 overflow-hidden'"
   >
     <!-- Header -->
-    <div class="p-4 border-b border-secondary-200 dark:border-primary-700">
+    <div class="p-4 border-b border-secondary-200">
       <div class="flex items-center justify-between">
-        <h3 class="font-semibold text-primary dark:text-white">Group Members</h3>
+        <h3 class="font-semibold text-primary">Group Members</h3>
         <button
           @click="$emit('close')"
-          class="p-1 rounded-full hover:bg-secondary-100 dark:hover:bg-primary-800 transition-colors"
+          class="p-1 rounded-full hover:bg-secondary-100 transition-colors"
         >
           <svg
-            class="w-5 h-5 text-secondary-600 dark:text-secondary-400"
+            class="w-5 h-5 text-secondary-600"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -33,7 +33,7 @@
       <!-- Admin Section -->
       <div v-if="admins.length > 0" class="mb-6">
         <h4
-          class="text-xs font-semibold text-muted dark:text-muted-400 uppercase tracking-wider mb-3"
+          class="text-xs font-semibold text-muted uppercase tracking-wider mb-3"
         >
           Admin ({{ admins.length }})
         </h4>
@@ -41,7 +41,7 @@
           <li
             v-for="member in admins"
             :key="member._id"
-            class="flex items-center gap-3 p-2 rounded-lg hover:bg-secondary-50 dark:hover:bg-primary-800"
+            class="flex items-center gap-3 p-2 rounded-lg hover:bg-secondary-50"
           >
             <div class="relative">
               <img
@@ -51,21 +51,21 @@
               />
               <span
                 :class="[
-                  'absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-surface dark:border-primary-900',
+                  'absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-surface',
                   getStatusColor(member.status),
                 ]"
               ></span>
             </div>
             <div class="flex-1 min-w-0">
-              <p class="font-medium text-primary dark:text-white truncate">
+              <p class="font-medium text-primary truncate">
                 {{ member.name }}
               </p>
-              <p class="text-xs text-muted dark:text-muted-400">
+              <p class="text-xs text-muted">
                 {{ getStatusText(member.status) }}
               </p>
             </div>
             <span
-              class="px-2 py-0.5 bg-accent-100 dark:bg-accent-900/30 text-accent-700 dark:text-accent-400 text-xs rounded-full"
+              class="px-2 py-0.5 bg-accent-100 text-accent-700 text-xs rounded-full"
             >
               Admin
             </span>
@@ -76,7 +76,7 @@
       <!-- Members Section -->
       <div>
         <h4
-          class="text-xs font-semibold text-muted dark:text-muted-400 uppercase tracking-wider mb-3"
+          class="text-xs font-semibold text-muted uppercase tracking-wider mb-3"
         >
           Members ({{ members.length }})
         </h4>
@@ -84,7 +84,7 @@
           <li
             v-for="member in members"
             :key="member._id"
-            class="flex items-center gap-3 p-2 rounded-lg hover:bg-secondary-50 dark:hover:bg-primary-800"
+            class="flex items-center gap-3 p-2 rounded-lg hover:bg-secondary-50"
           >
             <div class="relative">
               <img
@@ -94,16 +94,16 @@
               />
               <span
                 :class="[
-                  'absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-surface dark:border-primary-900',
+                  'absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-surface',
                   getStatusColor(member.status),
                 ]"
               ></span>
             </div>
             <div class="flex-1 min-w-0">
-              <p class="font-medium text-primary dark:text-white truncate">
+              <p class="font-medium text-primary truncate">
                 {{ member.name }}
               </p>
-              <p class="text-xs text-muted dark:text-muted-400">
+              <p class="text-xs text-muted">
                 {{ getStatusText(member.status) }}
               </p>
             </div>
@@ -113,7 +113,7 @@
     </div>
 
     <!-- Footer -->
-    <div class="p-4 border-t border-secondary-200 dark:border-primary-700">
+    <div class="p-4 border-t border-secondary-200">
       <button
         class="w-full px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent-600 transition-colors font-medium"
       >
@@ -167,3 +167,4 @@ const getStatusText = (status?: string): string => {
   }
 }
 </script>
+

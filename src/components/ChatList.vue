@@ -1,8 +1,8 @@
 <template>
-  <div class="flex flex-col h-full bg-surface dark:bg-primary-900">
+  <div class="flex flex-col h-full bg-bacground">
     <!-- Header -->
     <div
-      class="flex items-center justify-between p-4 border-b border-secondary-200 dark:border-primary-700"
+      class="flex items-center justify-between p-4"
     >
       <div class="flex items-center gap-3">
         <img
@@ -11,53 +11,41 @@
           class="w-10 h-10 rounded-full object-cover"
         />
         <div>
-          <h2 class="font-semibold text-primary dark:text-white">{{ currentUser.name }}</h2>
-          <p class="text-xs text-muted flex items-center gap-1">
-            <span class="w-2 h-2 rounded-full bg-success-500"></span>
+          <h2 class="font-semibold text-primary">{{ currentUser.name }}</h2>
+          <p class="text-xs text-greenbutton flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-greenbutton"></span>
             {{ currentUser.status }}
           </p>
         </div>
       </div>
-      <div class="relative inline-block items-center gap-4">
+      <div class="relative inline-block items-center gap-4 text-primary">
         <i
-          class="pi pi-align-justify cursor-pointer"
+          class="pi pi-align-justify cursor-pointer text-primary/50 hover:text-primary duration-300 transition-colors"
           @click="toggleShowOptions"
-          style="color: #708090"
         ></i>
 
         <div
           v-if="isShowOptions"
-          class="absolute bg-secondary dark:bg-primary-800 right-0 top-6 z-50 w-40 py-2 rounded-lg shadow-xl border border-secondary-200 dark:border-primary-700 flex flex-col"
+          class="absolute bg-popover right-0 top-6 z-50 w-40 py-2 rounded-lg shadow-lg flex flex-col"
         >
-          <div
-            class="flex items-center justify-start gap-3 px-4 py-2 hover:bg-secondary-100 dark:hover:bg-primary-700 cursor-pointer transition-colors"
-            @click="toggleTheme"
-          >
-          <i 
-    class="pi" 
-    :class="{ 'pi-sun': isDark, 'pi-moon': !isDark }" 
-    style="color: #708090"
-  ></i>
-            <span class="text-sm text-primary dark:text-secondary-300">
-              {{ isDark ? 'Light Mode' : 'Dark Mode' }}
-            </span>
-          </div>
-
-          <div
-            class="flex items-center justify-start gap-3 px-4 py-2 hover:bg-secondary-100 dark:hover:bg-primary-700 cursor-pointer transition-colors"
-          >
-            <i class="pi pi-cog" style="color: #708090"></i>
-            <span class="text-sm text-primary dark:text-secondary-300">Settings</span>
-          </div>
+        <div
+      v-for="(item, index) in menuItems"
+      :key="index"
+      class="flex items-center justify-start gap-3 px-4 py-2 hover:bg-primary/10 cursor-pointer transition-colors"
+      @click="item.action"
+    >
+      <i :class="['pi', item.icon, 'transition-colors', 'duration-300']"></i>
+      <span class="text-sm" :class="item.textColor">{{ item.label }}</span>
+    </div>
         </div>
       </div>
     </div>
 
     <!-- Search Bar -->
-    <div class="p-3 ">
-      <div class="relative">
+    <div class="py-3 ">
+      <div class="relative text-primary">
           <i
-          class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-400"
+          class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-400"
           @click="toggleShowOptions"
           style="color: #708090"
         ></i>
@@ -65,7 +53,7 @@
           v-model="searchQuery"
           type="text"
           placeholder="Search or start new chat"
-          class="w-full pl-10 pr-4 py-2 dark:bg-secondary-300 border-none rounded-lg text-sm placeholder-muted dark:placeholder-muted-400 text-primary dark:text-white focus:outline-none focus:ring-2 focus:ring-accent"
+          class="w-full pl-10 pr-4 py-2 bg-popover rounded-lg text-sm placeholder-secondary focus:outline-none focus:ring-2 focus:ring-accent"
         />
       </div>
     </div>
@@ -73,30 +61,20 @@
     <!-- Chat List -->
     <div class="flex-1 overflow-y-auto">
       <div v-if="isLoading" class="flex items-center justify-center py-8">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
+        <div class="animate-spin rounded-full h-8 w-8"></div>
       </div>
 
       <div
         v-else-if="filteredChats.length === 0"
         class="flex flex-col items-center justify-center py-12 px-4"
       >
-        <svg
-          class="w-16 h-16 text-muted-200 dark:text-muted-600 mb-4"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="1.5"
-            d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-          />
-        </svg>
-        <p class="text-muted dark:text-muted-400 text-center">No chats found</p>
+      <i 
+  class="pi pi-comment mb-4 text-secondary" 
+></i>
+        <p class="text-secondary text-center">No chats found</p>
       </div>
 
-      <ul v-else class="divide-y divide-secondary-100 dark:divide-primary-800">
+      <ul v-else class="">
         <li
           v-for="chat in filteredChats"
           :key="chat._id"
@@ -104,44 +82,40 @@
           :class="[
             'flex items-center gap-3 p-3 cursor-pointer transition-colors',
             selectedChat?._id === chat._id
-              ? 'bg-accent-50 dark:bg-accent-900/20'
-              : 'hover:bg-secondary-50 dark:hover:bg-primary-800/50',
+              ? 'bg-accent/20'
+              : 'hover:bg-accent/10',
           ]"
         >
           <!-- Avatar -->
-          <div class="relative flex-shrink-0">
+          <div class="relative shrink-0">
             <img :src="chat.avatar" :alt="chat.name" class="w-12 h-12 rounded-full object-cover" />
             <span
               v-if="chat.type === 'group'"
               class="absolute -bottom-1 -right-1 w-5 h-5 bg-accent rounded-full flex items-center justify-center"
             >
-              <svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
-                <path
-                  d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z"
-                />
-              </svg>
+             <i class="pi pi-users text-white text-[12px]"></i>
             </span>
           </div>
 
           <!-- Chat Info -->
-          <div class="flex-1 min-w-0">
+          <div class="flex-1 min-w-0 text-primary">
             <div class="flex items-center justify-between mb-1">
-              <h3 class="font-medium text-primary dark:text-white truncate">
+              <h3 class="font-medium truncate">
                 {{ chat.name }}
               </h3>
               <span
                 :class="[
                   'text-xs',
                   chat.unreadCount && chat.unreadCount > 0
-                    ? 'text-accent-600 dark:text-accent-400 font-medium'
-                    : 'text-muted-400 dark:text-muted-500',
+                    ? 'text-accent/60 font-medium'
+                    : '',
                 ]"
               >
                 {{ chat.lastMessageTime }}
               </span>
             </div>
             <div class="flex items-center justify-between">
-              <p class="text-sm text-muted dark:text-muted-400 truncate flex-1">
+              <p class="text-primary/50  text-xs font-light truncate flex-1">
                 <span v-if="chat.lastMessage" class="font-medium">
                   {{ chat.lastMessage.senderDetails?.name || 'Unknown' }}:
                 </span>
@@ -149,7 +123,7 @@
               </p>
               <span
                 v-if="chat.unreadCount && chat.unreadCount > 0"
-                class="ml-2 min-w-[20px] h-5 bg-accent text-white text-xs font-bold rounded-full flex items-center justify-center px-1.5"
+                class="min-w-4 h-4 bg-accent text-white text-[10px] font-bold rounded-full flex items-center justify-center"
               >
                 {{ chat.unreadCount > 99 ? '99+' : chat.unreadCount }}
               </span>
@@ -182,11 +156,9 @@ const searchQuery = ref('')
 const isLoading = ref(true)
 const isDark = ref(false)
 const isShowOptions = ref(false)
-const menuContainer = ref(null)
 
 const filteredChats = computed(() => {
-  if (!searchQuery.value.trim()) return chats.value
-
+  if (!searchQuery.value.trim())  return chats.value
   const query = searchQuery.value.toLowerCase()
   return chats.value.filter(
     (chat) =>
@@ -208,31 +180,63 @@ const loadChats = async () => {
 
 const toggleTheme = () => {
   isDark.value = !isDark.value
-  document.documentElement.classList.toggle('dark', isDark.value)
+  if (isDark.value) {
+    document.documentElement.classList.add('dark')
+  } else {
+    document.documentElement.classList.remove('dark')
+  }
   localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
 }
 
-const toggleShowOptions = (e) => {
+const toggleShowOptions = (e: Event) => {
   e.stopPropagation()
   isShowOptions.value = !isShowOptions.value
-  console.log(isShowOptions)
 }
+
 const closeMenu = () => {
   isShowOptions.value = false
 }
 
-onMounted(() => {})
+const menuItems = [
+  {
+    label: isDark.value ? 'Light Mode' : 'Dark Mode',
+    icon: isDark.value ? 'pi-sun' : 'pi-moon',
+    action: toggleTheme,
+    textColor: 'text-primary'
+  },
+  {
+    label: 'Settings',
+    icon: 'pi-cog',
+    action: () => console.log('Settings clicked'),
+    textColor: ''
+  },
+  {
+    label: 'Log Out',
+    icon: 'pi-sign-out',
+    action: () => console.log('Log Out clicked'),
+    textColor: ''
+  }
+]
 
 onMounted(() => {
   window.addEventListener('click', closeMenu)
 
-  // Check for saved theme preference
+  // Check for saved theme preference or system preference
   const savedTheme = localStorage.getItem('theme')
-  isDark.value =
-    savedTheme === 'dark' ||
-    (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  document.documentElement.classList.toggle('dark', isDark.value)
+  if (savedTheme) {
+    isDark.value = savedTheme === 'dark'
+  } else {
+    isDark.value = window.matchMedia('(prefers-color-scheme: dark)').matches
+  }
+  
+  // Apply theme
+  if (isDark.value) {
+    document.documentElement.classList.add('dark')
+  } else {
+    document.documentElement.classList.remove('dark')
+  }
 
   loadChats()
 })
 </script>
+
