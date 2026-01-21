@@ -27,49 +27,45 @@
 
         <div
           v-if="isShowOptions"
-          class="absolute right-0 top-6 z-50 w-40 py-2 bg-surface dark:bg-primary-800 rounded-lg shadow-xl border border-secondary-100 dark:border-primary-700 flex flex-col"
+          class="absolute bg-secondary dark:bg-primary-800 right-0 top-6 z-50 w-40 py-2 rounded-lg shadow-xl border border-secondary-200 dark:border-primary-700 flex flex-col"
         >
           <div
-            class="flex items-center justify-start gap-3 px-4 py-2 hover:bg-secondary-50 dark:hover:bg-primary-700 cursor-pointer transition-colors"
+            class="flex items-center justify-start gap-3 px-4 py-2 hover:bg-secondary-100 dark:hover:bg-primary-700 cursor-pointer transition-colors"
             @click="toggleTheme"
           >
-            <i :class="['pi', isDark ? 'pi-sun' : 'pi-moon']" style="color: #708090"></i>
-            <span class="text-sm text-secondary dark:text-secondary-light">
+          <i 
+    class="pi" 
+    :class="{ 'pi-sun': isDark, 'pi-moon': !isDark }" 
+    style="color: #708090"
+  ></i>
+            <span class="text-sm text-primary dark:text-secondary-300">
               {{ isDark ? 'Light Mode' : 'Dark Mode' }}
             </span>
           </div>
 
           <div
-            class="flex items-center justify-start gap-3 px-4 py-2 hover:bg-secondary-50 dark:hover:bg-primary-700 cursor-pointer transition-colors"
+            class="flex items-center justify-start gap-3 px-4 py-2 hover:bg-secondary-100 dark:hover:bg-primary-700 cursor-pointer transition-colors"
           >
             <i class="pi pi-cog" style="color: #708090"></i>
-            <span class="text-sm text-secondary dark:text-secondary-light">Settings</span>
+            <span class="text-sm text-primary dark:text-secondary-300">Settings</span>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Search Bar -->
-    <div class="p-3 border-b border-secondary-200 dark:border-primary-700">
+    <div class="p-3 ">
       <div class="relative">
-        <svg
-          class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-400"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-          />
-        </svg>
+          <i
+          class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-400"
+          @click="toggleShowOptions"
+          style="color: #708090"
+        ></i>
         <input
           v-model="searchQuery"
           type="text"
           placeholder="Search or start new chat"
-          class="w-full pl-10 pr-4 py-2 bg-secondary-50 dark:bg-primary-800 border-none rounded-lg text-sm placeholder-muted dark:placeholder-muted-400 text-primary dark:text-white focus:outline-none focus:ring-2 focus:ring-accent"
+          class="w-full pl-10 pr-4 py-2 dark:bg-secondary-300 border-none rounded-lg text-sm placeholder-muted dark:placeholder-muted-400 text-primary dark:text-white focus:outline-none focus:ring-2 focus:ring-accent"
         />
       </div>
     </div>

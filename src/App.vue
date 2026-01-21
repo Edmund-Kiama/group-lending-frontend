@@ -2,13 +2,15 @@
   <div
     class="h-screen bg-secondary-200 dark:bg-primary-900 flex items-center justify-center p-0 md:p-4"
   >
+
+  <div class="bg-greenbutton h-full text-primary">hello</div>
     <!-- Main Container -->
     <div
-      class="w-full h-full max-w-[1800px] bg-surface dark:bg-primary-900 rounded-none md:rounded-xl shadow-2xl overflow-hidden flex"
+      class="w-full h-full max-w-450 bg-surface dark:bg-primary-900 rounded-none md:rounded-xl shadow-2xl overflow-hidden flex"
     >
       <!-- Chat List Sidebar -->
       <div
-        class="w-full md:w-[400px] flex-shrink-0 border-r border-secondary-200 dark:border-primary-700 h-full"
+        class="w-full md:w-100 shrink-0 border-r border-secondary-200 dark:border-primary-700 h-full"
         :class="{ 'hidden md:flex': selectedChat }"
       >
         <ChatList :selected-chat="selectedChat" @select-chat="handleSelectChat" />
@@ -25,6 +27,8 @@
         :members="selectedChat?.members || []"
         @close="isMembersSidebarOpen = false"
       />
+
+
 
       <!-- Mobile Back Button -->
       <button
