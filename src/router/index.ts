@@ -64,7 +64,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'settings', // /profile/settings
         name: 'profile.settings',
-        component: () => import('../components/pages/main/ChatLayout.vue'),
+        component: () => import('../components/pages/profile/Settings.vue'),
       },
     ],
   },
