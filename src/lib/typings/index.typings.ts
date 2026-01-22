@@ -29,6 +29,29 @@ export interface Group {
   updatedAt?: Date | string
 }
 
+// Group with comprehensive details for display
+export interface GroupWithDetails {
+  _id: ObjectId
+  name: string
+  avatar?: string
+  description?: string
+  createdBy: User
+  createdAt: Date | string
+  updatedAt?: Date | string
+  memberCount: number
+  members: GroupMemberWithUser[]
+  isCreator: boolean
+  isMember: boolean
+}
+
+// Group member with user details
+export interface GroupMemberWithUser {
+  _id: ObjectId
+  user: User
+  role: 'admin' | 'member'
+  joinedAt: Date | string
+}
+
 // ============================================
 // GroupChat Model Types (matching backend schema)
 // ============================================
@@ -267,4 +290,315 @@ export interface MeetingResponseResponse {
   success: boolean
   data: GroupMeeting
   message?: string
+}
+
+// ============================================
+// Group Invite Types (from backend GroupInvite model)
+// ============================================
+
+export interface GroupInvite {
+  _id: ObjectId
+  senderId: ObjectId | User
+  receiverId: ObjectId | User
+  groupId: ObjectId | Group
+  status: 'pending' | 'accepted' | 'declined'
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+// Invite with populated fields for display
+export interface InviteWithDetails extends GroupInvite {
+  senderDetails?: User
+  receiverDetails?: User
+  groupDetails?: Group
+  isIncoming?: boolean // true if current user is receiver
+  isOutgoing?: boolean // true if current user is sender
+}
+
+// ============================================
+// Invite API Response Types
+// ============================================
+
+export interface InviteListResponse {
+  success: boolean
+  data: GroupInvite[]
+  message?: string
+}
+
+export interface InviteResponse {
+  success: boolean
+  data: GroupInvite
+  message?: string
+}
+
+export interface CreateInviteRequest {
+  receiverId: ObjectId
+  groupId: ObjectId
+}
+
+export interface InviteResponseRequest {
+  groupInviteId: ObjectId
+  status: 'accepted' | 'declined'
+}
+
+export interface InviteResponseResponse {
+  success: boolean
+  data: GroupInvite
+  message?: string
+}
+
+// ============================================
+// Election Types (from backend Election model)
+// ============================================
+
+export interface Election {
+  _id: ObjectId
+  date_to: Date | string
+  date_from: Date | string
+  groupId: ObjectId | Group
+  created_by: ObjectId | User
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+// Election with populated fields for display
+export interface ElectionWithDetails extends Election {
+  groupDetails?: Group
+  creatorDetails?: User
+  isCreator?: boolean
+  isActive?: boolean
+  isUpcoming?: boolean
+  isEnded?: boolean
+  positions?: PositionWithDetails[]
+  totalCandidates?: number
+  totalVotes?: number
+}
+
+// ============================================
+// Position Types (from backend Position model)
+// ============================================
+
+export interface Position {
+  _id: ObjectId
+  position: string
+  electionId: ObjectId | Election
+  created_by: ObjectId | User
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+// Position with populated fields for display
+export interface PositionWithDetails extends Position {
+  electionDetails?: Election
+  creatorDetails?: User
+  candidates?: CandidateWithDetails[]
+  totalCandidates?: number
+}
+
+// ============================================
+// Candidate Types (from backend Candidate model)
+// ============================================
+
+export interface Candidate {
+  _id: ObjectId
+  userId: ObjectId | User
+  positionId: ObjectId | Position
+  electionId: ObjectId | Election
+  nominated_by: ObjectId | User
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+// Candidate with populated fields for display
+export interface CandidateWithDetails extends Candidate {
+  userDetails?: User
+  positionDetails?: Position
+  electionDetails?: Election
+  nominatedByDetails?: User
+  totalVotes?: number
+  hasUserVoted?: boolean
+}
+
+// ============================================
+// Vote Types (from backend Vote model)
+// ============================================
+
+export interface Vote {
+  _id: ObjectId
+  electionId: ObjectId | Election
+  candidateId: ObjectId | Candidate
+  positionId: ObjectId | Position
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+// Vote with populated fields for display
+export interface VoteWithDetails extends Vote {
+  electionDetails?: Election
+  candidateDetails?: Candidate
+  positionDetails?: Position
+}
+
+// ============================================
+// Election API Response Types
+// ============================================
+
+export interface ElectionListResponse {
+  success: boolean
+  data: Election[]
+  message?: string
+}
+
+export interface ElectionResponse {
+  success: boolean
+  data: Election
+  message?: string
+}
+
+export interface CreateElectionRequest {
+  date_to: Date | string
+  date_from: Date | string
+  groupId: ObjectId
+}
+
+export interface ElectionResponseData {
+  success: boolean
+  data: Election
+  message?: string
+}
+
+// ============================================
+// Position API Response Types
+// ============================================
+
+export interface PositionListResponse {
+  success: boolean
+  data: Position[]
+  message?: string
+}
+
+export interface PositionResponse {
+  success: boolean
+  data: Position
+  message?: string
+}
+
+export interface CreatePositionRequest {
+  position: string
+  electionId: ObjectId
+}
+
+// ============================================
+// Candidate API Response Types
+// ============================================
+
+export interface CandidateListResponse {
+  success: boolean
+  data: Candidate[]
+  message?: string
+}
+
+export interface CandidateResponse {
+  success: boolean
+  data: Candidate
+  message?: string
+}
+
+export interface NominateCandidateRequest {
+  userId: ObjectId
+  positionId: ObjectId
+  electionId: ObjectId
+}
+
+// ============================================
+// Vote API Response Types
+// ============================================
+
+export interface VoteRequest {
+  electionId: ObjectId
+  candidateId: ObjectId
+  positionId: ObjectId
+}
+
+export interface VoteResponse {
+  success: boolean
+  data: Vote
+  message?: string
+}
+
+export interface ElectionResultsResponse {
+  success: boolean
+  data: {
+    votes_by_candidate: Array<{
+      total_votes: number
+      candidate: {
+        _id: string
+        name: string
+        nominated_by: {
+          _id: string
+          name: string
+        }
+      }
+      position: {
+        _id: string
+        position: string
+      }
+    }>
+    votes_by_position: Array<{
+      position: {
+        _id: string
+        position: string
+      }
+      total_votes: number
+    }>
+  }
+  message?: string
+}
+
+// ============================================
+// Group API Response Types
+// ============================================
+
+export interface GroupResponse {
+  success: boolean
+  data: Group
+  message?: string
+}
+
+export interface GroupDetailsResponse {
+  success: boolean
+  data: GroupWithDetails
+  message?: string
+}
+
+export interface GroupListResponse {
+  success: boolean
+  data: Group[]
+  message?: string
+}
+
+export interface CreateGroupRequest {
+  name: string
+  description: string
+}
+
+export interface AddMemberRequest {
+  users: ObjectId[]
+  groupId: ObjectId
+}
+
+export interface GroupMembersResponse {
+  success: boolean
+  data: GroupMemberWithUser[]
+  message?: string
+}
+
+export interface LeaveGroupResponse {
+  success: boolean
+  message: string
+}
+
+export interface DeleteGroupResponse {
+  success: boolean
+  message: string
 }

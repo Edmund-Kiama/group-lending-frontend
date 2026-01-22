@@ -28,6 +28,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: false },
   },
   {
+    path: '/group/:groupId',
+    name: 'GroupDetails',
+    component: () => import('../components/pages/group-details-page/GroupDetails.page.vue'),
+    meta: { requiresAuth: false },
+  },
+  {
     path: '/meetings',
     name: 'Meetings',
     component: () => import('../components/pages/meeting-page/Meeting.page.vue'),
@@ -36,13 +42,13 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/invites',
     name: 'Invites',
-    component: () => import('../components/pages/chat-page/Chat.page.vue'),
+    component: () => import('../components/pages/invites-page/Invites.page.vue'),
     meta: { requiresAuth: false },
   },
   {
     path: '/elections',
     name: 'Elections',
-    component: () => import('../components/pages/chat-page/Chat.page.vue'),
+    component: () => import('../components/pages/election-page/Election.page.vue'),
     meta: { requiresAuth: false },
   },
   {

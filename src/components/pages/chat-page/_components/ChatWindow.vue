@@ -24,13 +24,18 @@
         class="flex items-center justify-between px-4 py-3 bg-surface border-b border-muted"
       >
         <div class="flex items-center gap-3">
-          <img :src="chat.avatar" :alt="chat.name" class="w-10 h-10 rounded-full object-cover" />
-          <div>
-            <h3 class="font-medium text-primary">{{ chat.name }}</h3>
-            <p class="text-xs text-secondary">
-              {{ chat.members?.length || 0 }} members
-            </p>
-          </div>
+          <router-link
+            :to="`/group/${typeof chat.groupId === 'object' ? chat.groupId._id : chat.groupId}`"
+            class="flex items-center gap-3 group"
+          >
+            <img :src="chat.avatar" :alt="chat.name" class="w-10 h-10 rounded-full object-cover group-hover:opacity-80 transition-opacity" />
+            <div>
+              <h3 class="font-medium text-primary group-hover:underline decoration-2 underline-offset-2">{{ chat.name }}</h3>
+              <p class="text-xs text-secondary">
+                {{ chat.members?.length || 0 }} members
+              </p>
+            </div>
+          </router-link>
         </div>
         <div class="flex items-center gap-2">
           <button
@@ -40,12 +45,65 @@
           >
           <i class="pi pi-users text-secondary text-xl"></i>
           </button>
-          <button
-            class="p-2 rounded-full hover:bg-secondary-100 transition-colors"
-            aria-label="More options"
-          >
-          <i class="pi pi-ellipsis-h text-secondary text-xl"></i>
-          </button>
+          <div class="relative">
+            <button
+              @click="toggleOptionsMenu"
+              class="p-2 rounded-full hover:bg-secondary-100 transition-colors"
+              aria-label="More options"
+            >
+            <i class="pi pi-ellipsis-h text-secondary text-xl"></i>
+            </button>
+            
+            <!-- Options Dropdown Menu -->
+            <transition
+              enter-active-class="transition ease-out duration-100"
+              enter-from-class="transform opacity-0 scale-95"
+              enter-to-class="transform opacity-100 scale-100"
+              leave-active-class="transition ease-in duration-75"
+              leave-from-class="transform opacity-100 scale-100"
+              leave-to-class="transform opacity-0 scale-95"
+            >
+              <div
+                v-if="showOptionsMenu"
+                class="absolute right-0 mt-2 w-56 bg-surface rounded-lg shadow-lg border border-muted py-1 z-50"
+              >
+                <router-link
+                  :to="`/group/${typeof chat.groupId === 'object' ? chat.groupId._id : chat.groupId}`"
+                  class="flex items-center gap-3 px-4 py-2 text-primary hover:bg-muted transition-colors"
+                  @click="showOptionsMenu = false"
+                >
+                  <i class="pi pi-info-circle text-secondary"></i>
+                  <span>View Group Info</span>
+                </router-link>
+                <div class="border-t border-muted my-1"></div>
+                <button
+                  class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-muted transition-colors text-left"
+                >
+                  <i class="pi pi-users text-secondary"></i>
+                  <span>Group Members</span>
+                </button>
+                <button
+                  class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-muted transition-colors text-left"
+                >
+                  <i class="pi pi-calendar text-secondary"></i>
+                  <span>Schedule Meeting</span>
+                </button>
+                <button
+                  class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-muted transition-colors text-left"
+                >
+                  <i class="pi pi-envelope text-secondary"></i>
+                  <span>Invite Members</span>
+                </button>
+                <div class="border-t border-muted my-1"></div>
+                <button
+                  class="flex items-center gap-3 w-full px-4 py-2 text-orange-600 hover:bg-orange-50 transition-colors text-left"
+                >
+                  <i class="pi pi-sign-out"></i>
+                  <span>Leave Group</span>
+                </button>
+              </div>
+            </transition>
+          </div>
         </div>
       </div>
 
@@ -186,11 +244,18 @@
       </div>
     </div>
     </template>
+
+    <!-- Click outside to close menu -->
+    <div
+      v-if="showOptionsMenu"
+      @click="showOptionsMenu = false"
+      class="fixed inset-0 z-40"
+    ></div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import type { Chat, Message } from '../../../../lib/typings/index.typings'
 import { mockAPI } from '../../../../lib/mockData'
 import { useThemeStore } from '@/stores/theme.store'
@@ -206,6 +271,7 @@ const messageInput = ref('')
 const messages = ref<Message[]>([])
 const messagesContainer = ref<HTMLElement | null>(null)
 const isTyping = ref(false)
+const showOptionsMenu = ref(false)
 
 const groupedMessages = computed(() => {
   const groups: Record<string, Message[]> = {}
@@ -283,11 +349,30 @@ const toggleMembersSidebar = () => {
   // Emit event to parent to toggle sidebar
 }
 
+const toggleOptionsMenu = () => {
+  showOptionsMenu.value = !showOptionsMenu.value
+}
+
+// Close menu on escape key
+const handleKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && showOptionsMenu.value) {
+    showOptionsMenu.value = false
+  }
+}
+
 watch(
   () => props.chat,
   async () => {
     await loadMessages()
   },
 )
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown)
+})
 </script>
 
