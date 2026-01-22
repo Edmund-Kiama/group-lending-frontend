@@ -6,49 +6,49 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/login',
     name: 'Login',
-    component: () => import('../views/Login.vue'),
+    component: () => import('../views/auth/Login.vue'),
     meta: { requiresAuth: false },
   },
   {
     path: '/signup',
     name: 'Signup',
-    component: () => import('../views/Signup.vue'),
+    component: () => import('../views/auth/Signup.vue'),
     meta: { requiresAuth: false },
   },
   {
     path: '/reset-password',
     name: 'ResetPassword',
-    component: () => import('../views/ResetPassword.vue'),
+    component: () => import('../views/auth/ResetPassword.vue'),
     meta: { requiresAuth: false },
   },
   {
     path: '/',
     name: 'Chat',
-    component: () => import('../components/pages/main/Chat.page.vue'),
+    component: () => import('../components/pages/chat-page/Chat.page.vue'),
     meta: { requiresAuth: false },
   },
   {
     path: '/meetings',
     name: 'Meetings',
-    component: () => import('../components/pages/main/Chat.page.vue'),
+    component: () => import('../components/pages/meeting-page/Meeting.page.vue'),
     meta: { requiresAuth: false },
   },
   {
     path: '/invites',
     name: 'Invites',
-    component: () => import('../components/pages/main/Chat.page.vue'),
+    component: () => import('../components/pages/chat-page/Chat.page.vue'),
     meta: { requiresAuth: false },
   },
   {
     path: '/elections',
     name: 'Elections',
-    component: () => import('../components/pages/main/Chat.page.vue'),
+    component: () => import('../components/pages/chat-page/Chat.page.vue'),
     meta: { requiresAuth: false },
   },
   {
     path: '/notifications',
     name: 'Notifications',
-    component: () => import('../components/pages/notifications/Notifications.page.vue'),
+    component: () => import('../components/pages/notifications-page/Notifications.page.vue'),
     meta: { requiresAuth: false },
   },
   {
@@ -59,12 +59,12 @@ const routes: RouteRecordRaw[] = [
       {
         path: '',
         name: 'profile.home',
-        component: () => import('../components/pages/profile/Profile.page.vue'),
+        component: () => import('../components/pages/profile-page/Profile.page.vue'),
       },
       {
         path: 'settings', // /profile/settings
         name: 'profile.settings',
-        component: () => import('../components/pages/profile/Settings.page.vue'),
+        component: () => import('../components/pages/setting-page/Settings.page.vue'),
       },
     ],
   },

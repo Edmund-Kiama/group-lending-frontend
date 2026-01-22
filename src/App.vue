@@ -11,7 +11,7 @@
 import { RouterView, useRoute } from 'vue-router'
 import { computed, onMounted, watch } from 'vue'
 import { useThemeStore } from '@/stores/theme.store'
-import MiniNav from '@/components/MiniNav.vue' 
+import MiniNav from '@/views/nav/MiniNav.vue' 
 
 const themeStore = useThemeStore()
 const route = useRoute()

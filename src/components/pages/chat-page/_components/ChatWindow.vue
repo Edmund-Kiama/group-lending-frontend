@@ -191,8 +191,8 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
-import type { Chat, Message } from '../../../lib/typings/index.typings'
-import { mockAPI } from '../../../lib/mockData'
+import type { Chat, Message } from '../../../../lib/typings/index.typings'
+import { mockAPI } from '../../../../lib/mockData'
 import { useThemeStore } from '@/stores/theme.store'
 
 interface Props {

@@ -142,8 +142,8 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
-import type { Chat, CurrentUser } from '../../../lib/typings/index.typings'
-import { currentUser as currentUserData, mockAPI } from '../../../lib/mockData'
+import type { Chat, CurrentUser } from '../../../../lib/typings/index.typings'
+import { currentUser as currentUserData, mockAPI } from '../../../../lib/mockData'
 
 interface Props {
   selectedChat?: Chat | null

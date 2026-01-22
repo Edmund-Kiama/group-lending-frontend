@@ -11,13 +11,6 @@
         <div class="flex items-center gap-3">
           <h1 class="text-xl font-bold text-primary">Group Lending</h1>
         </div>
-        <!-- <button
-          @click="themeStore.toggleTheme()"
-          class="p-2 rounded-lg hover:bg-muted transition-colors"
-          :aria-label="themeStore.isDark ? 'Switch to light mode' : 'Switch to dark mode'"
-        >
-          <i :class="themeStore.isDark ? 'pi pi-sun' : 'pi pi-moon'"></i>
-        </button> -->
       </div>
 
       <!-- Chat Content Area -->
@@ -58,8 +51,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { Chat } from '../../../lib/typings/index.typings'
-import ChatList from './ChatList.vue'
-import ChatWindow from './ChatWindow.vue'
+import ChatList from './_components/ChatList.vue'
+import ChatWindow from './_components/ChatWindow.vue'
 import { useThemeStore } from '@/stores/theme.store'
 
 const themeStore = useThemeStore()
@@ -73,52 +66,4 @@ const handleSelectChat = (chat: Chat) => {
 }
 </script>
 
-<!-- <style>
-/* Custom scrollbar styles */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-/* Smooth animations */
-* {
-  transition-property: background-color, border-color;
-  transition-duration: 150ms;
-  transition-timing-function: ease-in-out;
-}
-
-/* Disable transition on scroll */
-::-webkit-scrollbar {
-  transition: none;
-}
-
-/* Message bubble animations */
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.message-enter-active {
-  animation: slideIn 0.3s ease-out;
-}
-</style> -->
 
