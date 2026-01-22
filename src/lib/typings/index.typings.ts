@@ -602,3 +602,169 @@ export interface DeleteGroupResponse {
   success: boolean
   message: string
 }
+
+// ============================================
+// Auth Types (from backend auth controller)
+// ============================================
+
+export interface AuthData {
+  token: string
+  user: User
+}
+
+export interface AuthResponse {
+  success: boolean
+  data: AuthData
+  message?: string
+}
+
+export interface LoginRequest {
+  email: string
+  password: string
+}
+
+export interface SignUpRequest {
+  name: string
+  email: string
+  password: string
+}
+
+export interface AdminSignUpRequest {
+  name: string
+  email: string
+  password: string
+}
+
+export interface ForgotPasswordRequest {
+  email: string
+}
+
+export interface ForgotPasswordResponse {
+  success: boolean
+  message: string
+}
+
+export interface ResetPasswordRequest {
+  password: string
+}
+
+export interface ResetPasswordResponse {
+  success: boolean
+  message: string
+}
+
+// ============================================
+// User API Response Types (from backend user controller)
+// ============================================
+
+export interface UserListResponse {
+  success: boolean
+  data: User[]
+  message?: string
+}
+
+export interface UserResponse {
+  success: boolean
+  data: User
+  message?: string
+}
+
+export interface UserMembershipResponse {
+  success: boolean
+  data: Array<{
+    _id: ObjectId
+    userId: ObjectId
+    groupId: ObjectId
+    joinedAt: Date | string
+    role?: 'admin' | 'member'
+    group?: Group
+  }>
+  message?: string
+}
+
+export interface DeleteUserResponse {
+  success: boolean
+  message: string
+}
+
+// ============================================
+// Group API Additional Types (from backend group controller)
+// ============================================
+
+export interface AddMemberResponse {
+  success: boolean
+  message: string
+  addedCount: number
+  skippedCount: number
+}
+
+export interface UserGroupMembership {
+  _id: ObjectId
+  userId: ObjectId
+  groupId: ObjectId
+  joinedAt: Date | string
+  role?: 'admin' | 'member'
+  group: {
+    _id: ObjectId
+    name: string
+    description?: string
+    memberCount: number
+  }
+}
+
+export interface UserGroupMembershipResponse {
+  success: boolean
+  data: UserGroupMembership[]
+  message?: string
+}
+
+export interface MembershipByUser {
+  _id: ObjectId
+  user: {
+    id: ObjectId
+    name: string
+    email: string
+    role?: string
+  }
+  group: {
+    id: ObjectId
+    name: string
+    description?: string
+    created_by: ObjectId
+    memberCount: number
+  }
+}
+
+export interface MembershipsByUserResponse {
+  success: boolean
+  data: MembershipByUser[]
+  message?: string
+}
+
+export interface MembershipByCreator {
+  membershipId: ObjectId
+  user: {
+    id: ObjectId
+    name: string
+    email: string
+    role?: string
+  }
+  group: {
+    id: ObjectId
+    name: string
+    description?: string
+    created_by: ObjectId
+    memberCount: number
+  }
+}
+
+export interface MembershipsByCreatorResponse {
+  success: boolean
+  data: MembershipByCreator[]
+  message?: string
+}
+
+export interface RemoveMemberResponse {
+  success: boolean
+  message: string
+}
