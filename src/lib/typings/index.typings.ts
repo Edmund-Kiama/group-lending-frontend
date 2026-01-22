@@ -768,3 +768,133 @@ export interface RemoveMemberResponse {
   success: boolean
   message: string
 }
+
+// ============================================
+// Group Chat API Types (from backend group-chat controller)
+// ============================================
+
+export interface GetChatByIdResponse {
+  success: boolean
+  data: Message
+  message?: string
+}
+
+export interface GetChatByUserResponse {
+  success: boolean
+  data: Message[]
+  message?: string
+}
+
+export interface DeleteChatResponse {
+  success: boolean
+  message: string
+}
+
+// ============================================
+// Notification API Types (from backend notification controller)
+// ============================================
+
+export interface NotificationListResponse {
+  success: boolean
+  data: Notification[]
+  message?: string
+}
+
+export interface UserNotificationsResponse {
+  success: boolean
+  data: Notification[]
+  message?: string
+}
+
+export interface MarkAsReadResponse {
+  success: boolean
+  data: Notification
+  message?: string
+}
+
+export interface NotificationsByGroupResponse {
+  success: boolean
+  data: Notification[]
+  message?: string
+}
+
+export interface NotificationsByMeetingResponse {
+  success: boolean
+  data: Notification[]
+  message?: string
+}
+
+export interface NotificationsByInviteResponse {
+  success: boolean
+  data: Notification[]
+  message?: string
+}
+
+// ============================================
+// Election API Types (from backend election controller)
+// ============================================
+
+export interface EndElectionResponse {
+  success: boolean
+  message: string
+}
+
+// ============================================
+// Group Invite API Types (from backend group-invite controller)
+// ============================================
+
+export interface InvitesSentResponse {
+  success: boolean
+  data: InviteWithDetails[]
+  message?: string
+}
+
+export interface InvitesReceivedResponse {
+  success: boolean
+  data: InviteWithDetails[]
+  message?: string
+}
+
+export interface CancelInviteResponse {
+  success: boolean
+  message: string
+}
+
+// ============================================
+// Position API Types (from backend position controller)
+// ============================================
+
+export interface DeletePositionResponse {
+  success: boolean
+  message: string
+}
+
+export interface PositionCandidatesResponse {
+  success: boolean
+  data: CandidateWithDetails[]
+  message?: string
+}
+
+// ============================================
+// Vote API Types (from backend vote controller)
+// ============================================
+
+export interface VotesByCandidateResponse {
+  success: boolean
+  data: {
+    candidate: {
+      _id: ObjectId
+      name: string
+      nominated_by: {
+        _id: ObjectId
+        name: string
+      }
+    }
+    position: {
+      _id: ObjectId
+      position: string
+    }
+    total_votes: number
+  }
+  message?: string
+}
