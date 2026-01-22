@@ -1,6 +1,18 @@
 <template>
   <div class="min-h-screen bg-background flex items-center justify-center p-4">
     <div class="w-full max-w-md">
+      <!-- Toast Notification -->
+      <Transition name="toast">
+        <div
+          v-if="toast.show"
+          class="fixed bottom-6 right-6 px-6 py-4 rounded-xl shadow-lg flex items-center gap-3 z-50"
+          :class="toast.type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'"
+        >
+          <i :class="toast.type === 'success' ? 'pi pi-check-circle' : 'pi pi-times-circle'" class="text-xl"></i>
+          <span class="font-medium">{{ toast.message }}</span>
+        </div>
+      </Transition>
+
       <!-- Theme Toggle -->
       <div class="flex justify-end mb-4">
         <button
@@ -71,7 +83,7 @@
               <span class="text-xs text-secondary">Remember me</span>
             </label>
             <router-link
-              to="/reset-password"
+              to="/forgot-password"
               class="text-xs text-primary/80 hover:text-accent/60 font-medium transition-colors"
             >
               Forgot password?
@@ -141,10 +153,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
+import { useLoginMutation } from '@/lib/apis/auth/login.api'
 
 const themeStore = useThemeStore()
 const authStore = useAuthStore()
@@ -160,28 +173,88 @@ const loading = ref(false)
 const error = ref('')
 const showPassword = ref(false)
 
+// Toast state
+const toast = reactive({
+  show: false,
+  message: '',
+  type: 'success' as 'success' | 'error'
+})
+
+// Show toast notification
+const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+  toast.message = message
+  toast.type = type
+  toast.show = true
+  setTimeout(() => {
+    toast.show = false
+  }, 3000)
+}
+
+const loginMutation = useLoginMutation()
+
 const handleLogin = async () => {
   error.value = ''
   loading.value = true
 
   try {
-    // Simulate API call - replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 1500))
-    
-    // Mock successful login - store token in memory (NOT localStorage)
-    const mockToken = 'mock_token'
-    const mockUser = {
-      id: '1',
-      name: 'John Doe',
-      email: form.value.email
+    const response = await loginMutation.mutateAsync({
+      email: form.value.email,
+      password: form.value.password
+    })
+
+    if (response.success && response.data) {
+      authStore.login(response.data.token, response.data.user)
+      showToast('Login successful! Welcome back.', 'success')
+      router.push('/')
+    } else {
+      error.value = response.message || 'Login failed. Please try again.'
+      showToast(response.message || 'Login failed. Please try again.', 'error')
     }
-    authStore.login(mockToken, mockUser)
-    router.push('/')
-  } catch (err) {
-    error.value = 'Invalid email or password. Please try again.'
+  } catch (err: any) {
+    error.value = err.response?.data?.message || 'Invalid email or password. Please try again.'
+    showToast(err.response?.data?.message || 'Invalid email or password. Please try again.', 'error')
   } finally {
     loading.value = false
   }
 }
 </script>
+
+<style scoped>
+/* Toast transitions */
+.toast-enter-active {
+  animation: slideInRight 0.3s ease-out;
+}
+
+.toast-leave-active {
+  animation: slideOutRight 0.3s ease-in;
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateX(100px);
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(100px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideOutRight {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100px);
+  }
+}
+</style>
 

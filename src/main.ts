@@ -5,9 +5,12 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import router from './router'
 import App from './App.vue'
+import { VueQueryPlugin, QueryClient } from '@tanstack/vue-query'
 
+const queryClient = new QueryClient()
 const app = createApp(App)
 
+app.use(VueQueryPlugin, { queryClient })
 app.use(createPinia())
 app.use(router)
 

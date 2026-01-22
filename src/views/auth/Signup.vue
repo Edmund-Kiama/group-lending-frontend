@@ -1,6 +1,18 @@
 <template>
   <div class="min-h-screen bg-background flex items-center justify-center p-4">
     <div class="w-full max-w-md">
+      <!-- Toast Notification -->
+      <Transition name="toast">
+        <div
+          v-if="toast.show"
+          class="fixed bottom-6 right-6 px-6 py-4 rounded-xl shadow-lg flex items-center gap-3 z-50"
+          :class="toast.type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'"
+        >
+          <i :class="toast.type === 'success' ? 'pi pi-check-circle' : 'pi pi-times-circle'" class="text-xl"></i>
+          <span class="font-medium">{{ toast.message }}</span>
+        </div>
+      </Transition>
+
       <!-- Theme Toggle -->
       <div class="flex justify-end mb-4">
         <button
@@ -109,16 +121,12 @@
               and
               <a href="#" class="text-primary/80 hover:text-accent">Privacy Policy</a>
             </label>
+
           </div>
 
           <!-- Error Message -->
           <div v-if="error" class="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
             {{ error }}
-          </div>
-
-          <!-- Success Message -->
-          <div v-if="success" class="p-3 rounded-lg bg-accent/10 text-accent text-sm">
-            {{ success }}
           </div>
 
           <!-- Signup Button -->
@@ -179,9 +187,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useThemeStore } from '@/stores/theme.store'
+import { useSignUpMutation } from '@/lib/apis/auth/sign-up.api'
 
 const themeStore = useThemeStore()
 const router = useRouter()
@@ -196,42 +205,108 @@ const form = ref({
 
 const loading = ref(false)
 const error = ref('')
-const success = ref('')
 const showPassword = ref(false)
+
+// Toast state
+const toast = reactive({
+  show: false,
+  message: '',
+  type: 'success' as 'success' | 'error'
+})
+
+// Show toast notification
+const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+  toast.message = message
+  toast.type = type
+  toast.show = true
+  setTimeout(() => {
+    toast.show = false
+  }, 3000)
+}
+
+const signUpMutation = useSignUpMutation()
 
 const handleSignup = async () => {
   error.value = ''
-  success.value = ''
   
   // Validate passwords match
   if (form.value.password !== form.value.confirmPassword) {
     error.value = 'Passwords do not match.'
+    showToast('Passwords do not match.', 'error')
     return
   }
   
   // Validate password length
   if (form.value.password.length < 8) {
     error.value = 'Password must be at least 8 characters.'
+    showToast('Password must be at least 8 characters.', 'error')
     return
   }
 
   loading.value = true
 
   try {
-    // Simulate API call - replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 1500))
-    
-    // Mock successful signup
-    success.value = 'Account created successfully! Redirecting to login...'
-    
-    setTimeout(() => {
-      router.push('/login')
-    }, 2000)
-  } catch (err) {
-    error.value = 'Failed to create account. Please try again.'
+    const response = await signUpMutation.mutateAsync({
+      name: form.value.name,
+      email: form.value.email,
+      password: form.value.password
+    })
+
+    if (response.success) {
+      showToast('Account created successfully! Redirecting to login...', 'success')
+      setTimeout(() => {
+        router.push('/login')
+      }, 2000)
+    } else {
+      error.value = response.message || 'Failed to create account.'
+      showToast(response.message || 'Failed to create account.', 'error')
+    }
+  } catch (err: any) {
+    error.value = err.response?.data?.message || 'Failed to create account. Please try again.'
+    showToast(err.response?.data?.message || 'Failed to create account. Please try again.', 'error')
   } finally {
     loading.value = false
   }
 }
 </script>
+
+<style scoped>
+/* Toast transitions */
+.toast-enter-active {
+  animation: slideInRight 0.3s ease-out;
+}
+
+.toast-leave-active {
+  animation: slideOutRight 0.3s ease-in;
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateX(100px);
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(100px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideOutRight {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100px);
+  }
+}
+</style>
+
 

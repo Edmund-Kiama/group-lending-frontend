@@ -16,51 +16,57 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: false },
   },
   {
-    path: '/reset-password',
+    path: '/forgot-password',
+    name: 'ForgotPassword',
+    component: () => import('../views/auth/ForgotPassword.vue'),
+    meta: { requiresAuth: false },
+  },
+  {
+    path: '/reset-password/:resetToken',
     name: 'ResetPassword',
-    component: () => import('../views/auth/ResetPassword.vue'),
+    component: () => import('../views/auth/ResetPasswordForm.vue'),
     meta: { requiresAuth: false },
   },
   {
     path: '/',
     name: 'Chat',
     component: () => import('../components/pages/chat-page/Chat.page.vue'),
-    meta: { requiresAuth: false },
+    meta: { requiresAuth: true },
   },
   {
     path: '/group/:groupId',
     name: 'GroupDetails',
     component: () => import('../components/pages/group-details-page/GroupDetails.page.vue'),
-    meta: { requiresAuth: false },
+    meta: { requiresAuth: true },
   },
   {
     path: '/meetings',
     name: 'Meetings',
     component: () => import('../components/pages/meeting-page/Meeting.page.vue'),
-    meta: { requiresAuth: false },
+    meta: { requiresAuth: true },
   },
   {
     path: '/invites',
     name: 'Invites',
     component: () => import('../components/pages/invites-page/Invites.page.vue'),
-    meta: { requiresAuth: false },
+    meta: { requiresAuth: true },
   },
   {
     path: '/elections',
     name: 'Elections',
     component: () => import('../components/pages/election-page/Election.page.vue'),
-    meta: { requiresAuth: false },
+    meta: { requiresAuth: true },
   },
   {
     path: '/notifications',
     name: 'Notifications',
     component: () => import('../components/pages/notifications-page/Notifications.page.vue'),
-    meta: { requiresAuth: false },
+    meta: { requiresAuth: true },
   },
   {
     path: '/profile',
     name: 'Profile',
-    meta: { requiresAuth: false },
+    meta: { requiresAuth: true },
     children: [
       {
         path: '',
@@ -89,7 +95,7 @@ router.beforeEach((to, _from, next) => {
   if (to.meta.requiresAuth && !isAuthenticated) {
     next('/login')
   } else if (
-    (to.path === '/login' || to.path === '/signup' || to.path === '/reset-password') &&
+    (to.path === '/login' || to.path === '/signup' || to.path.startsWith('/reset-password')) &&
     isAuthenticated
   ) {
     next('/')

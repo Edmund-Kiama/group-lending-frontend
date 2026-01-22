@@ -1,6 +1,18 @@
 <template>
   <div class="min-h-screen bg-background flex items-center justify-center p-4">
     <div class="w-full max-w-md">
+      <!-- Toast Notification -->
+      <Transition name="toast">
+        <div
+          v-if="toast.show"
+          class="fixed bottom-6 right-6 px-6 py-4 rounded-xl shadow-lg flex items-center gap-3 z-50"
+          :class="toast.type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'"
+        >
+          <i :class="toast.type === 'success' ? 'pi pi-check-circle' : 'pi pi-times-circle'" class="text-xl"></i>
+          <span class="font-medium">{{ toast.message }}</span>
+        </div>
+      </Transition>
+
       <!-- Theme Toggle -->
       <div class="flex justify-end mb-4">
         <button
@@ -29,12 +41,12 @@
           <p class="text-secondary mb-6">
             We've sent a password reset link to <strong>{{ form.email }}</strong>
           </p>
-          <button
+          <!-- <button
             @click="emailSent = false"
             class="text-primary hover:text-primary/80 font-medium transition-colors"
           >
             Send to a different email
-          </button>
+          </button> -->
         </div>
 
         <!-- Form State -->
@@ -101,8 +113,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, reactive } from 'vue'
 import { useThemeStore } from '@/stores/theme.store'
+import { useForgotPasswordMutation } from '@/lib/apis/auth/forgot-password.api'
 
 const themeStore = useThemeStore()
 
@@ -114,21 +127,86 @@ const loading = ref(false)
 const error = ref('')
 const emailSent = ref(false)
 
+// Toast state
+const toast = reactive({
+  show: false,
+  message: '',
+  type: 'success' as 'success' | 'error'
+})
+
+// Show toast notification
+const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+  toast.message = message
+  toast.type = type
+  toast.show = true
+  setTimeout(() => {
+    toast.show = false
+  }, 3000)
+}
+
+const forgotPasswordMutation = useForgotPasswordMutation()
+
 const handleResetPassword = async () => {
   error.value = ''
   loading.value = true
 
   try {
-    // Simulate API call - replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 1500))
-    
-    // Mock successful email send
-    emailSent.value = true
-  } catch (err) {
-    error.value = 'Failed to send reset email. Please try again.'
+    const response = await forgotPasswordMutation.mutateAsync({
+      email: form.value.email
+    })
+
+    if (response.success) {
+      showToast('Password reset link sent to your email.', 'success')
+      emailSent.value = true
+    } else {
+      error.value = response.message || 'Failed to send reset email.'
+      showToast(response.message || 'Failed to send reset email.', 'error')
+    }
+  } catch (err: any) {
+    error.value = err.response?.data?.message || 'Failed to send reset email. Please try again.'
+    showToast(err.response?.data?.message || 'Failed to send reset email. Please try again.', 'error')
   } finally {
     loading.value = false
   }
 }
 </script>
+
+<style scoped>
+/* Toast transitions */
+.toast-enter-active {
+  animation: slideInRight 0.3s ease-out;
+}
+
+.toast-leave-active {
+  animation: slideOutRight 0.3s ease-in;
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateX(100px);
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(100px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideOutRight {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100px);
+  }
+}
+</style>
 
