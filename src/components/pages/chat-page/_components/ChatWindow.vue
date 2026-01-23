@@ -125,87 +125,102 @@
   ref="messagesContainer"
   class="flex-1 overflow-y-auto p-4 space-y-2"
 >
-  <!-- Date Separator -->
-  <div v-for="(group, date) in groupedMessages" :key="date" class="space-y-2">
-    <div class="flex justify-center mb-4">
-      <span class="px-3 py-1 bg-muted text-secondary text-xs rounded-full">
-        {{ date }}
-      </span>
-    </div>
+  <!-- Loading State -->
+  <div v-if="isMessagesLoading" class="flex items-center justify-center py-8">
+    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
+  </div>
 
-    <!-- Message Bubbles -->
-   <div class="flex flex-col gap-2">
-    <div
-      v-for="message in group"
-      :key="message?.id"
-      :class="[
-        'flex',
-        message?.isOwnMessage ? 'justify-end' : 'justify-start'
-      ]"
-    >
-      <div
-        :class="[
-          'max-w-[65%] rounded-lg px-3 py-2 relative',
-          message?.isOwnMessage
-            ? 'bg-accent/40 text-primary'
-            : 'bg-muted/70 text-primary',
-        ]"
-      >
-        <!-- Sender Name -->
-        <p
-          v-if="!message.isOwnMessage && message.senderDetails"
-          class="text-xs font-bold text-accent/80 mb-1"
-        >
-          {{ message.senderDetails.name }}
-        </p>
+  <!-- Empty State -->
+  <div v-else-if="!apiMessages || apiMessages.length === 0" class="flex flex-col items-center justify-center py-12">
+    <i class="pi pi-comment text-secondary text-3xl mb-3"></i>
+    <p class="text-secondary text-center">No messages yet</p>
+    <p class="text-muted text-xs text-center mt-1">Send a message to start the conversation</p>
+  </div>
 
-        <!-- Message Content -->
-        <p class="text-sm whitespace-pre-wrap text-primary/80 wrap-break-words">
-          {{ message.content }}
-        </p>
+  <!-- Message Groups -->
+  <template v-else>
+    <!-- Date Separator -->
+    <div v-for="(group, date) in groupedMessages" :key="date" class="space-y-2">
+      <div class="flex justify-center mb-4">
+        <span class="px-3 py-1 bg-muted text-secondary text-xs rounded-full">
+          {{ date }}
+        </span>
+      </div>
 
-        <!-- Time and Status -->
-        <div
-          :class="[
-            'flex items-center justify-end gap-1 mt-1 text-[10px] font-light',
-            message.isOwnMessage ? 'text-accent' : 'text-secondary'
-          ]"
-        >
-          <span>
-            {{ formatMessageTime(message.createdAt as string) }}
-          </span>
-
-          <svg
-            v-if="message.isOwnMessage && message.status"
+      <!-- Message Bubbles -->
+      <div class="flex flex-col gap-2">
+        <template v-for="(message, index) in group" :key="(message as any)._id || index">
+          <div
             :class="[
-              'w-3 h-3',
-              message.status === 'read' ? 'text-info-500' : ''
+              'flex',
+              (message as MessageWithDetails).isOwnMessage ? 'justify-end' : 'justify-start'
             ]"
-            fill="currentColor"
-            viewBox="0 0 20 20"
           >
-            <path
-              v-if="message.status === 'sent'"
-              fill-rule="evenodd"
-              d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-              clip-rule="evenodd"
-            />
-            <path
-              v-else-if="message.status === 'delivered'"
-              d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"
-            />
-            <path
-              v-else-if="message.status === 'read'"
-              fill-rule="evenodd"
-              d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-              clip-rule="evenodd"
-            />
-          </svg>
-        </div>
+            <div
+              :class="[
+                'max-w-[65%] rounded-lg px-3 py-2 relative',
+                (message as MessageWithDetails).isOwnMessage
+                  ? 'bg-accent/40 text-primary'
+                  : 'bg-muted/70 text-primary',
+              ]"
+            >
+              <!-- Sender Name -->
+              <p
+                v-if="!(message as MessageWithDetails).isOwnMessage && (message as MessageWithDetails).senderDetails"
+                class="text-xs font-bold text-accent/80 mb-1"
+              >
+                {{ ((message as MessageWithDetails).senderDetails as any).name }}
+              </p>
+
+              <!-- Message Content -->
+              <p class="text-sm whitespace-pre-wrap text-primary/80 wrap-break-words">
+                {{ getMessageContent(message as MessageWithDetails) }}
+              </p>
+
+              <!-- Time and Status -->
+              <div
+                :class="[
+                  'flex items-center justify-end gap-1 mt-1 text-[10px] font-light',
+                  (message as MessageWithDetails).isOwnMessage ? 'text-accent' : 'text-secondary'
+                ]"
+              >
+                <span>
+                  {{ getMessageTime(message as MessageWithDetails) }}
+                </span>
+
+                <svg
+                  v-if="(message as MessageWithDetails).isOwnMessage && (message as any).status"
+                  :class="[
+                    'w-3 h-3',
+                    (message as any).status === 'read' ? 'text-info-500' : ''
+                  ]"
+                  fill="currentColor"
+                  viewBox="0 0 20 20"
+                >
+                  <path
+                    v-if="(message as any).status === 'sent'"
+                    fill-rule="evenodd"
+                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                    clip-rule="evenodd"
+                  />
+                  <path
+                    v-else-if="(message as any).status === 'delivered'"
+                    d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"
+                  />
+                  <path
+                    v-else-if="(message as any).status === 'read'"
+                    fill-rule="evenodd"
+                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                    clip-rule="evenodd"
+                  />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </template>
       </div>
     </div>
-   </div>
-  </div>
+  </template>
 
   <!-- Typing Indicator -->
   <div v-if="isTyping" class="flex justify-start">
@@ -270,7 +285,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import type { UIChat, MessageWithDetails } from '../../../../lib/typings/index.typings'
-import { mockAPI } from '../../../../lib/mockData'
+import { useMessages } from '../../../../lib/apis/message/list-messages.api'
+import { useSendMessage } from '../../../../lib/apis/message/send-message.api'
 import { useThemeStore } from '@/stores/theme.store'
 import { getInitials } from '@/helper'
 
@@ -282,12 +298,31 @@ const props = defineProps<Props>()
 const themeStore = useThemeStore()
 
 const messageInput = ref('')
-const messages = ref<MessageWithDetails[]>([])
 const messagesContainer = ref<HTMLElement | null>(null)
 const isTyping = ref(false)
 const showOptionsMenu = ref(false)
+const optimisticMessages = ref<MessageWithDetails[]>([])
+const currentConversationId = ref<string | undefined>(undefined)
 
-const groupedMessages = computed(() => {
+// Watch for chat changes and update conversationId
+watch(
+  () => props.chat?._id,
+  (newId) => {
+    console.log('[ChatWindow] Chat changed:', newId)
+    currentConversationId.value = newId
+  },
+  { immediate: true }
+)
+
+// Use Vue Query for fetching messages - uses refetch when conversationId changes
+const { data: apiMessages, isLoading: isMessagesLoading } = useMessages(currentConversationId)
+
+// Combine API messages with optimistic messages
+const messages = computed<MessageWithDetails[]>(() => {
+  return [...optimisticMessages.value, ...(apiMessages.value || [])]
+})
+
+const groupedMessages = computed<Record<string, MessageWithDetails[]>>(() => {
   const groups: Record<string, MessageWithDetails[]> = {}
 
   messages.value.forEach((message) => {
@@ -300,6 +335,19 @@ const groupedMessages = computed(() => {
 
   return groups
 })
+
+// Helper method to get typed message for template
+const getMessageContent = (message: MessageWithDetails): string => {
+  return message.text || (message as any).content || ''
+}
+
+const isOwnMessage = (message: MessageWithDetails): boolean => {
+  return !!message.isOwnMessage
+}
+
+const getMessageTime = (message: MessageWithDetails): string => {
+  return formatMessageTime(message.createdAt as string)
+}
 
 const formatDateHeader = (date: Date): string => {
   const today = new Date()
@@ -335,27 +383,52 @@ const scrollToBottom = async () => {
   }
 }
 
-const loadMessages = async () => {
-  if (!props.chat) return
-
-  try {
-    messages.value = await mockAPI.getMessages(props.chat.groupId as string)
-    scrollToBottom()
-  } catch (error) {
-    console.error('Failed to load messages:', error)
-  }
-}
+const { sendMessage: sendMessageApi } = useSendMessage()
 
 const sendMessage = async () => {
   if (!messageInput.value.trim() || !props.chat) return
 
+  const content = messageInput.value.trim()
+  const chatId = props.chat._id
+
+  // Create optimistic message
+  const optimisticMessage: MessageWithDetails = {
+    _id: `temp-${Date.now()}`,
+    conversationId: chatId,
+    senderId: '',
+    type: 'text',
+    text: content,
+    createdAt: new Date().toISOString(),
+    isOwnMessage: true,
+  }
+
+  // Add to optimistic messages
+  optimisticMessages.value.push(optimisticMessage)
+  messageInput.value = ''
+  
+  // Scroll to show the new message
+  await scrollToBottom()
+
   try {
-    const newMessage = await mockAPI.sendMessage(messageInput.value, props.chat.groupId as string)
-    messages.value.push(newMessage)
-    messageInput.value = ''
-    scrollToBottom()
+    // Send to API
+    const sentMessage = await sendMessageApi({
+      conversationId: chatId,
+      type: 'text',
+      text: content,
+    })
+
+    // Replace optimistic message with actual message from API
+    const index = optimisticMessages.value.findIndex(m => m._id === optimisticMessage._id)
+    if (index !== -1) {
+      optimisticMessages.value[index] = {
+        ...sentMessage,
+        isOwnMessage: true,
+      } as MessageWithDetails
+    }
   } catch (error) {
     console.error('Failed to send message:', error)
+    // Remove optimistic message on failure
+    optimisticMessages.value = optimisticMessages.value.filter(m => m._id !== optimisticMessage._id)
   }
 }
 
@@ -374,11 +447,13 @@ const handleKeydown = (e: KeyboardEvent) => {
   }
 }
 
+// Scroll to bottom when messages change
 watch(
-  () => props.chat,
+  () => [apiMessages.value, optimisticMessages.value.length],
   async () => {
-    await loadMessages()
+    await scrollToBottom()
   },
+  { deep: true }
 )
 
 onMounted(() => {
