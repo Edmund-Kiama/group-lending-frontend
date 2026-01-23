@@ -25,7 +25,7 @@
     <!-- Group Details Content -->
     <template v-else-if="group">
       <!-- Header -->
-      <div class="bg-surface border-b border-muted">
+      <div class="bg-popover/20 border-b border-muted">
         <div class="flex items-center gap-4 px-4 py-4">
           <button
             @click="goBack"
@@ -69,7 +69,7 @@
       <!-- Scrollable Content -->
       <div class="flex-1 overflow-y-auto p-4 space-y-6">
         <!-- Group Info Section -->
-        <div class="bg-surface rounded-lg border border-muted p-4">
+        <div class="bg-popover/20 rounded-lg border border-muted p-4">
           <h2 class="text-lg font-medium text-primary mb-3">Group Info</h2>
           
           <!-- Description -->
@@ -99,7 +99,7 @@
         </div>
 
         <!-- Members Section -->
-        <div class="bg-surface rounded-lg border border-muted p-4">
+        <div class="bg-popover/20 rounded-lg border border-muted p-4">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-medium text-primary">Members</h2>
             <span class="px-2 py-1 bg-muted text-secondary text-xs rounded-full">
@@ -169,7 +169,7 @@
         </div>
 
         <!-- Group Actions Section -->
-        <div v-if="group.isMember && !group.isCreator" class="bg-surface rounded-lg border border-red-200 p-4">
+        <div v-if="group.isMember && !group.isCreator" class="bg-popover rounded-lg border border-red-200 p-4">
           <h2 class="text-lg font-medium text-red-600 mb-3">Danger Zone</h2>
           <p class="text-sm text-secondary mb-4">
             If you leave this group, you will no longer be able to see messages or participate in activities.
@@ -184,7 +184,7 @@
         </div>
 
         <!-- Meetings Section -->
-        <div class="bg-surface rounded-lg border border-muted p-4">
+        <div class="bg-popover/20 rounded-lg border border-muted p-4">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-medium text-primary">Meetings</h2>
             <router-link
@@ -239,7 +239,7 @@
         </div>
 
         <!-- Elections Section -->
-        <div class="bg-surface rounded-lg border border-muted p-4">
+        <div class="bg-popover/20 rounded-lg border border-muted p-4">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-medium text-primary">Elections</h2>
             <router-link
@@ -272,16 +272,48 @@
                   <p class="text-xs text-secondary">{{ election.positions?.length || 0 }} positions</p>
                 </div>
               </div>
-              <span
-                :class="[
-                  'px-2 py-1 text-xs rounded-full',
-                  election.isActive ? 'bg-green-100 text-green-600' :
-                  election.isUpcoming ? 'bg-blue-100 text-blue-600' :
-                  'bg-gray-100 text-gray-600'
-                ]"
-              >
-                {{ election.isActive ? 'Active' : election.isUpcoming ? 'Upcoming' : 'Ended' }}
-              </span>
+              <div class="flex items-center gap-2">
+                <span
+                  :class="[
+                    'px-2 py-1 text-xs rounded-full',
+                    getElectionStatus(election.date_from, election.date_to) === 'active' ? 'bg-green-100 text-green-600' :
+                    getElectionStatus(election.date_from, election.date_to) === 'upcoming' ? 'bg-blue-100 text-blue-600' :
+                    'bg-gray-100 text-gray-600'
+                  ]"
+                >
+                  {{ getElectionStatus(election.date_from, election.date_to) === 'active' ? 'Active' :
+                     getElectionStatus(election.date_from, election.date_to) === 'upcoming' ? 'Upcoming' : 'Ended' }}
+                </span>
+                <!-- 3-dot menu for election actions -->
+                <div class="relative" v-if="group.isMember">
+                  <button
+                    @click.stop="toggleElectionMenu(election._id)"
+                    class="p-1.5 rounded-full  hover:bg-secondary/20 text-secondary transition-colors"
+                  >
+                    <i class="pi pi-ellipsis-v"></i>
+                  </button>
+                  <!-- Dropdown menu -->
+                  <div
+                    v-if="activeElectionMenu === election._id"
+                    class="absolute right-0 top-full mt-1 w-48 bg-popover border border-muted rounded-lg shadow-lg py-1 z-10"
+                  >
+                    <button
+                      @click="handleAddPosition(election._id)"
+                      class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-muted flex items-center gap-2"
+                    >
+                      <i class="pi pi-plus-circle text-accent"></i>
+                      Add Position
+                    </button>
+                    <button
+                      @click="handleNominateMember(election._id)"
+                      class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-muted flex items-center gap-2"
+                    >
+                      <i class="pi pi-user-plus text-green-600"></i>
+                      Nominate Member
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -295,7 +327,7 @@
 
       <!-- Delete Group Modal -->
       <div v-if="showDeleteModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-        <div class="bg-surface rounded-lg p-6 w-full max-w-md mx-4">
+        <div class="bg-popover rounded-lg p-6 w-full max-w-md mx-4">
           <h3 class="text-lg font-semibold text-primary mb-2">Delete Group</h3>
           <p class="text-secondary mb-4">
             Are you sure you want to delete "{{ group.name }}"? This action cannot be undone and all members will be removed.
@@ -321,7 +353,7 @@
 
       <!-- Leave Group Modal -->
       <div v-if="showLeaveModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-        <div class="bg-surface rounded-lg p-6 w-full max-w-md mx-4">
+        <div class="bg-popover rounded-lg p-6 w-full max-w-md mx-4">
           <h3 class="text-lg font-semibold text-primary mb-2">Leave Group</h3>
           <p class="text-secondary mb-4">
             Are you sure you want to leave "{{ group.name }}"? You will need to be invited again to rejoin.
@@ -344,12 +376,22 @@
           </div>
         </div>
       </div>
+
+      <!-- Create Position Modal -->
+      <CreatePositionModal
+        :is-open="showCreatePositionModal"
+        :election-id="selectedElectionForPosition?.id || ''"
+        :election-name="selectedElectionForPosition?.name"
+        :loading="createPositionMutation.isPending.value"
+        @close="showCreatePositionModal = false; selectedElectionForPosition = null"
+        @submit="handleCreatePosition"
+      />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { GroupWithDetails, GroupMemberWithUser, GroupMeeting, ElectionWithDetails } from '../../../lib/typings/index.typings'
 import { useGroupDetails } from '../../../lib/apis/group/get-group-details.api'
@@ -357,12 +399,17 @@ import { useDeleteGroupMutation } from '../../../lib/apis/group/delete-group.api
 import { useLeaveGroupMutation } from '../../../lib/apis/group/leave-group.api'
 import { useMeetingsByGroup } from '../../../lib/apis/meeting/list-meeting-by-group.api'
 import { useElections } from '../../../lib/apis/election/list-elections.api'
+import { useCreatePositionMutation } from '../../../lib/apis/position/create-position.api'
+import CreatePositionModal from './_components/CreatePositionModal.vue'
 
 const route = useRoute()
 const router = useRouter()
 
 const showDeleteModal = ref(false)
 const showLeaveModal = ref(false)
+const activeElectionMenu = ref<string | null>(null)
+const showCreatePositionModal = ref(false)
+const selectedElectionForPosition = ref<{ id: string; name: string } | null>(null)
 
 // Get group ID from route params
 const groupId = computed(() => route.params.groupId as string)
@@ -393,6 +440,9 @@ const {
   isLoading: electionsLoading 
 } = useElections()
 
+// Create position mutation
+const createPositionMutation = useCreatePositionMutation()
+
 // Filter meetings for this group
 const groupMeetings = computed(() => {
   return (meetings.value || []).slice(0, 3) // Show up to 3 meetings
@@ -403,7 +453,8 @@ const groupElections = computed(() => {
   if (!allElections.value || !group.value) return []
   return allElections.value
     .filter((e: any) => {
-      const electionGroupId = (e.groupId as any)?._id || e.groupId
+      // Backend transforms groupId → group in response, so check both
+      const electionGroupId = (e.group as any)?._id || e.group || (e.groupId as any)?._id || e.groupId
       return electionGroupId === groupId.value
     })
     .slice(0, 3) // Show up to 3 elections
@@ -458,7 +509,7 @@ const formatElectionDate = (dateStr: string): string => {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-// Get meeting status
+// Get meeting status based on dates
 const getMeetingStatus = (from: string, to: string): 'active' | 'upcoming' | 'past' => {
   const now = new Date()
   const fromDate = new Date(from)
@@ -467,6 +518,17 @@ const getMeetingStatus = (from: string, to: string): 'active' | 'upcoming' | 'pa
   if (now >= fromDate && now <= toDate) return 'active'
   if (now < fromDate) return 'upcoming'
   return 'past'
+}
+
+// Get election status based on dates
+const getElectionStatus = (from: string, to: string): 'active' | 'upcoming' | 'ended' => {
+  const now = new Date()
+  const fromDate = new Date(from)
+  const toDate = new Date(to)
+  
+  if (now >= fromDate && now <= toDate) return 'active'
+  if (now < fromDate) return 'upcoming'
+  return 'ended'
 }
 
 // Go back to chat
@@ -513,5 +575,52 @@ const getErrorMessage = () => {
 // Computed loading state for buttons
 const deleting = computed(() => deleteGroupMutation.isPending.value)
 const leaving = computed(() => leaveGroupMutation.isPending.value)
+
+// Toggle election menu
+const toggleElectionMenu = (electionId: string) => {
+  activeElectionMenu.value = activeElectionMenu.value === electionId ? null : electionId
+}
+
+// Handle add position - open modal
+const handleAddPosition = (electionId: string) => {
+  activeElectionMenu.value = null
+  const election = allElections.value?.find((e: any) => e._id === electionId)
+  selectedElectionForPosition.value = { 
+    id: electionId, 
+    name: formatElectionDate(election?.date_from) + ' - ' + formatElectionDate(election?.date_to)
+  }
+  showCreatePositionModal.value = true
+}
+
+// Handle create position submit
+const handleCreatePosition = async (data: { electionId: string; position: string }) => {
+  try {
+    await createPositionMutation.mutateAsync(data)
+    showCreatePositionModal.value = false
+    selectedElectionForPosition.value = null
+  } catch (err) {
+    console.error('Error creating position:', err)
+  }
+}
+
+// Handle nominate member (placeholder - implement modal navigation)
+const handleNominateMember = (electionId: string) => {
+  activeElectionMenu.value = null
+  // Navigate to nominate page or open modal
+  router.push(`/elections/${electionId}/nominate`)
+}
+
+// Close menus when clicking outside
+const closeMenus = () => {
+  activeElectionMenu.value = null
+}
+
+onMounted(() => {
+  document.addEventListener('click', closeMenus)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('click', closeMenus)
+})
 </script>
 
