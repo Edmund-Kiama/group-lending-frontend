@@ -53,6 +53,17 @@
       @submit="handleAddMembers"
     />
 
+    <!-- Create Election Modal -->
+    <ChatCreateElectionModal
+      :is-open="isCreateElectionModalOpen"
+      :group-id="chatGroupId"
+      :group-name="chat?.name || ''"
+      :group-avatar="chat?.avatar"
+      :loading="false"
+      @close="isCreateElectionModalOpen = false"
+      @submit="handleCreateElection"
+    />
+
     <!-- Toast Notification -->
     <Transition name="toast">
       <div
@@ -177,6 +188,7 @@
                   </router-link>
                   <div class="border-t border-muted my-1"></div>
                   <button
+                    v-if="currentUser?.role === 'admin'"
                     @click="openAddMembersModal"
                     class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
                   >
@@ -191,11 +203,20 @@
                     <span>Schedule Meeting</span>
                   </button>
                   <button
+                    v-if="currentUser?.role === 'admin'"
                     @click="openInviteModal"
                     class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
                   >
                     <i class="pi pi-envelope text-secondary"></i>
                     <span>Invite Members</span>
+                  </button>
+                  <button
+                    v-if="currentUser?.role === 'admin'"
+                    @click="openCreateElectionModal"
+                    class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
+                  >
+                    <i class="pi pi-check-square text-secondary"></i>
+                    <span>Create Election</span>
                   </button>
                   <div class="border-t border-muted my-1"></div>
                   <button
@@ -384,6 +405,7 @@ import { useCreateMeetingMutation } from '../../../../lib/apis/meeting/create-me
 import { useCreateInviteMutation } from '../../../../lib/apis/group-invite/create-invite.api'
 import { useLeaveGroupMutation } from '../../../../lib/apis/group/leave-group.api'
 import { useAddMemberMutation } from '../../../../lib/apis/group/add-member.api'
+import { useCreateElectionMutation } from '../../../../lib/apis/election/create-election.api'
 import { useUsers } from '../../../../lib/apis/user/list-users.api'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
@@ -393,6 +415,7 @@ import LeaveGroupModal from './LeaveGroupModal.vue'
 import ChatMeetingModal from './ChatMeetingModal.vue'
 import ChatInviteModal from './ChatInviteModal.vue'
 import AddMembersModal from './AddMembersModal.vue'
+import ChatCreateElectionModal from './ChatCreateElectionModal.vue'
 import { useRouter } from 'vue-router'
 
 interface Props {
@@ -435,6 +458,9 @@ const isCreatingInvite = ref(false)
 // Add Members modal state
 const isAddMembersModalOpen = ref(false)
 const isAddingMembers = ref(false)
+
+// Create Election modal state
+const isCreateElectionModalOpen = ref(false)
 
 // Toast state
 const toast = reactive({
@@ -499,6 +525,9 @@ const createInviteMutation = useCreateInviteMutation()
 
 // Add member mutation
 const addMemberMutation = useAddMemberMutation()
+
+// Create election mutation
+const createElectionMutation = useCreateElectionMutation()
 
 // Handle delete chat confirmation
 const confirmDeleteChat = async () => {
@@ -597,6 +626,12 @@ const openAddMembersModal = () => {
   isAddMembersModalOpen.value = true
 }
 
+// Open create election modal
+const openCreateElectionModal = () => {
+  showOptionsMenu.value = false
+  isCreateElectionModalOpen.value = true
+}
+
 // Handle add members
 const handleAddMembers = async (data: { groupId: string; userIds: string[] }) => {
   isAddingMembers.value = true
@@ -613,6 +648,18 @@ const handleAddMembers = async (data: { groupId: string; userIds: string[] }) =>
     showToast('Failed to add member(s)', 'error')
   } finally {
     isAddingMembers.value = false
+  }
+}
+
+// Handle create election
+const handleCreateElection = async (data: { groupId: string; date_from: string; date_to: string }) => {
+  try {
+    await createElectionMutation.mutateAsync(data)
+    showToast('Election created successfully', 'success')
+    isCreateElectionModalOpen.value = false
+  } catch (error) {
+    console.error('Failed to create election:', error)
+    showToast('Failed to create election', 'error')
   }
 }
 
