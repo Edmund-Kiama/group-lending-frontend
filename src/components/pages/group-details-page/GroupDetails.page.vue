@@ -387,24 +387,40 @@
         @submit="handleCreatePosition"
       />
 
+      <!-- Nominate Candidate Modal -->
+      <NominateCandidateModal
+        :is-open="showNominateModal"
+        :election-id="selectedElectionForNomination?.id || ''"
+        :election-name="selectedElectionForNomination?.name"
+        :positions="nominationPositionsList"
+        :members="nominationGroupMembersList"
+        :existing-candidates="nominationCandidatesList"
+        :loading="nominationMutation.isPending.value"
+        @close="closeNominateModal"
+        @nominate="handleNominateCandidate"
+      />
+
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
-import type { GroupWithDetails, GroupMemberWithUser, GroupMeeting, ElectionWithDetails, Position } from '../../../lib/typings/index.typings'
+import type { GroupWithDetails, GroupMemberWithUser, GroupMeeting, ElectionWithDetails, Position, CandidateWithDetails } from '../../../lib/typings/index.typings'
 import { useGroupDetails } from '../../../lib/apis/group/get-group-details.api'
 import { useDeleteGroupMutation } from '../../../lib/apis/group/delete-group.api'
 import { useLeaveGroupMutation } from '../../../lib/apis/group/leave-group.api'
 import { useMeetingsByGroup } from '../../../lib/apis/meeting/list-meeting-by-group.api'
 import { useElections } from '../../../lib/apis/election/list-elections.api'
-import { useElectionPositions } from '../../../lib/apis/election/get-election-positions.api'
-import { useGroupUsers } from '../../../lib/apis/group/get-group-users.api'
+import { useElectionPositions, fetchElectionPositions } from '../../../lib/apis/election/get-election-positions.api'
+import { useGroupUsers, fetchGroupUsers } from '../../../lib/apis/group/get-group-users.api'
 import { useCreatePositionMutation } from '../../../lib/apis/position/create-position.api'
+import { useNominateCandidateMutation } from '../../../lib/apis/candidate/nominate-candidate.api'
+import { fetchElectionCandidates } from '../../../lib/apis/candidate/get-election-candidates.api'
 import CreatePositionModal from './_components/CreatePositionModal.vue'
+import NominateCandidateModal from './_components/NominateCandidateModal.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -448,6 +464,13 @@ const {
 
 // Create position mutation
 const createPositionMutation = useCreatePositionMutation()
+
+// Nominate candidate mutation
+const nominationMutation = useNominateCandidateMutation()
+
+// Current nomination election ID - updates when election is selected
+const currentNominationElectionId = ref('')
+const queryClient = useQueryClient()
 
 // Filter meetings for this group
 const groupMeetings = computed(() => {
@@ -610,20 +633,27 @@ const handleCreatePosition = async (data: { electionId: string; position: string
 }
 
 // Handle nominate member - open modal
-const handleNominateMember = (electionId: string) => {
+const handleNominateMember = async (electionId: string) => {
   activeElectionMenu.value = null
   const election = allElections.value?.find((e: any) => e._id === electionId)
-selectedElectionForNomination.value = { 
+  selectedElectionForNomination.value = { 
     id: electionId, 
     name: formatElectionDate(election?.date_from) + ' - ' + formatElectionDate(election?.date_to)
   }
-  // Set election ID and invalidate queries to refetch data
+  
+  // Set election ID first to trigger the queries
   currentNominationElectionId.value = electionId
-  // Invalidate and refetch all related queries
-  queryClient.invalidateQueries({ queryKey: ['elections', electionId, 'positions'] })
-  queryClient.invalidateQueries({ queryKey: ['elections', 'positions'] })
-  queryClient.invalidateQueries({ queryKey: ['group', nominationElectionGroupId.value, 'users'] })
-  queryClient.invalidateQueries({ queryKey: ['candidates', 'election', electionId] })
+  
+  // Force immediate refetch of all related queries to ensure fresh data
+  await Promise.all([
+    queryClient.refetchQueries({ queryKey: ['elections', electionId, 'positions'] }),
+    queryClient.refetchQueries({ queryKey: ['elections', 'positions'] }),
+    queryClient.refetchQueries({ queryKey: ['group', nominationElectionGroupId.value, 'users'] }),
+    queryClient.refetchQueries({ queryKey: ['candidates', 'election', electionId] }),
+    queryClient.refetchQueries({ queryKey: ['elections'] }),
+    queryClient.refetchQueries({ queryKey: ['candidates'] }),
+  ])
+  
   showNominateModal.value = true
 }
 
@@ -634,36 +664,58 @@ const nominationElectionGroupId = computed(() => {
   return election?.groupId || election?.group?._id
 })
 
-// Current nomination election ID - updates when election is selected
-const currentNominationElectionId = ref('')
-const queryClient = useQueryClient()
+// Close nominate modal
+const closeNominateModal = () => {
+  showNominateModal.value = false
+  selectedElectionForNomination.value = null
+}
 
-// Fetch positions for selected election
-const { 
-  data: nominationPositionsData, 
-  isLoading: nominationPositionsLoading
-} = useElectionPositions(currentNominationElectionId.value || '')
-
-// Fetch group members
-const { 
-  data: nominationGroupMembersData
-} = useGroupUsers(nominationElectionGroupId.value || '')
-
-// Computed values for nomination modal
-const nominationPositions = computed<Position[]>(() => nominationPositionsData.value || [])
-const nominationGroupMembers = computed(() => nominationGroupMembersData.value || [])
-const existingCandidateUserIds = computed(() => 
-  (existingCandidatesData.value || []).map((c: any) => c.userId?._id || c.userId).filter(Boolean)
-)
-const nominationLoading = computed(() => 
-  nominationPositionsLoading.value || nominationCandidatesLoading.value
-)
-
+// Handle nominate candidate
+const handleNominateCandidate = async (data: { electionId: string; positionId: string; userId: string }) => {
+  try {
+    await nominationMutation.mutateAsync(data)
+    closeNominateModal()
+  } catch (err) {
+    console.error('Error nominating candidate:', err)
+  }
+}
 
 // Close menus when clicking outside
 const closeMenus = () => {
   activeElectionMenu.value = null
 }
+
+// State for storing fetched nomination data (overrides hook data)
+const nominationPositionsList = ref<Position[]>([])
+const nominationGroupMembersList = ref<GroupMemberWithUser[]>([])
+const nominationCandidatesList = ref<CandidateWithDetails[]>([])
+const nominationLoading = ref(false)
+
+// Watch for modal open state to trigger API calls
+watch(showNominateModal, async (isOpen) => {
+  if (isOpen && currentNominationElectionId.value) {
+    nominationLoading.value = true
+    try {
+      // Fetch positions directly
+      const positionsResult = await fetchElectionPositions(currentNominationElectionId.value)
+      nominationPositionsList.value = positionsResult
+      
+      // Fetch group members if group ID is available
+      if (nominationElectionGroupId.value) {
+        const membersResult = await fetchGroupUsers(nominationElectionGroupId.value)
+        nominationGroupMembersList.value = membersResult
+      }
+      
+      // Fetch existing candidates
+      const candidatesResult = await fetchElectionCandidates(currentNominationElectionId.value)
+      nominationCandidatesList.value = candidatesResult
+    } catch (err) {
+      console.error('Error fetching nomination data:', err)
+    } finally {
+      nominationLoading.value = false
+    }
+  }
+})
 
 onMounted(() => {
   document.addEventListener('click', closeMenus)

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { http } from '../http'
 import type { GroupMembersResponse, ObjectId } from '@/lib/typings/index.typings'
 
-const fetchGroupUsers = async (groupId: ObjectId) => {
+export const fetchGroupUsers = async (groupId: ObjectId) => {
   const { data } = await http.get<GroupMembersResponse>(`/group/${groupId}/members`)
   return data.data
 }
