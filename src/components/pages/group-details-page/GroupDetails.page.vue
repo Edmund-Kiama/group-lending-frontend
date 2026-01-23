@@ -9,10 +9,10 @@
     </div>
 
     <!-- Error State -->
-    <div v-else-if="error" class="flex-1 flex flex-col items-center justify-center p-8">
+    <div v-else-if="isError" class="flex-1 flex flex-col items-center justify-center p-8">
       <i class="pi pi-exclamation-triangle text-red-500 text-5xl mb-4"></i>
       <h2 class="text-2xl font-medium text-primary mb-2">Error Loading Group</h2>
-      <p class="text-secondary mb-4">{{ error }}</p>
+      <p class="text-secondary mb-4">{{ getErrorMessage() }}</p>
       <button
         @click="goBack"
         class="px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent-600 transition-colors"
@@ -182,6 +182,115 @@
             Leave Group
           </button>
         </div>
+
+        <!-- Meetings Section -->
+        <div class="bg-surface rounded-lg border border-muted p-4">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-medium text-primary">Meetings</h2>
+            <router-link
+              v-if="group.isMember"
+              :to="`/meetings?groupId=${group._id}`"
+              class="text-sm text-accent hover:underline"
+            >
+              View All
+            </router-link>
+          </div>
+
+          <!-- Loading State -->
+          <div v-if="meetingsLoading" class="flex items-center justify-center py-4">
+            <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-accent"></div>
+          </div>
+
+          <!-- Meetings List -->
+          <div v-else-if="groupMeetings.length > 0" class="space-y-2">
+            <div
+              v-for="meeting in groupMeetings"
+              :key="meeting._id"
+              class="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
+            >
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
+                  <i class="pi pi-calendar text-accent"></i>
+                </div>
+                <div>
+                  <p class="font-medium text-primary">{{ meeting.location }}</p>
+                  <p class="text-xs text-secondary">{{ formatMeetingDate(meeting.time.from) }} at {{ formatMeetingTime(meeting.time.from) }}</p>
+                </div>
+              </div>
+              <span
+                :class="[
+                  'px-2 py-1 text-xs rounded-full',
+                  getMeetingStatus(meeting.time.from, meeting.time.to) === 'active' ? 'bg-green-100 text-green-600' :
+                  getMeetingStatus(meeting.time.from, meeting.time.to) === 'upcoming' ? 'bg-blue-100 text-blue-600' :
+                  'bg-gray-100 text-gray-600'
+                ]"
+              >
+                {{ getMeetingStatus(meeting.time.from, meeting.time.to) === 'active' ? 'Active' :
+                   getMeetingStatus(meeting.time.from, meeting.time.to) === 'upcoming' ? 'Upcoming' : 'Past' }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Empty State -->
+          <div v-else class="text-center py-4 text-secondary">
+            <i class="pi pi-calendar text-3xl mb-2"></i>
+            <p>No meetings scheduled</p>
+          </div>
+        </div>
+
+        <!-- Elections Section -->
+        <div class="bg-surface rounded-lg border border-muted p-4">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-medium text-primary">Elections</h2>
+            <router-link
+              v-if="group.isMember"
+              :to="`/elections?groupId=${group._id}`"
+              class="text-sm text-accent hover:underline"
+            >
+              View All
+            </router-link>
+          </div>
+
+          <!-- Loading State -->
+          <div v-if="electionsLoading" class="flex items-center justify-center py-4">
+            <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-accent"></div>
+          </div>
+
+          <!-- Elections List -->
+          <div v-else-if="groupElections.length > 0" class="space-y-2">
+            <div
+              v-for="election in groupElections"
+              :key="election._id"
+              class="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
+            >
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center">
+                  <i class="pi pi-bars text-purple-600"></i>
+                </div>
+                <div>
+                  <p class="font-medium text-primary">{{ formatElectionDate(election.date_from) }} - {{ formatElectionDate(election.date_to) }}</p>
+                  <p class="text-xs text-secondary">{{ election.positions?.length || 0 }} positions</p>
+                </div>
+              </div>
+              <span
+                :class="[
+                  'px-2 py-1 text-xs rounded-full',
+                  election.isActive ? 'bg-green-100 text-green-600' :
+                  election.isUpcoming ? 'bg-blue-100 text-blue-600' :
+                  'bg-gray-100 text-gray-600'
+                ]"
+              >
+                {{ election.isActive ? 'Active' : election.isUpcoming ? 'Upcoming' : 'Ended' }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Empty State -->
+          <div v-else class="text-center py-4 text-secondary">
+            <i class="pi pi-bars text-3xl mb-2"></i>
+            <p>No elections</p>
+          </div>
+        </div>
       </div>
 
       <!-- Delete Group Modal -->
@@ -240,34 +349,75 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { GroupWithDetails, GroupMemberWithUser } from '../../../lib/typings/index.typings'
-import { currentUser, groupMockAPI } from '../../../lib/mockData'
+import type { GroupWithDetails, GroupMemberWithUser, GroupMeeting, ElectionWithDetails } from '../../../lib/typings/index.typings'
+import { useGroupDetails } from '../../../lib/apis/group/get-group-details.api'
+import { useDeleteGroupMutation } from '../../../lib/apis/group/delete-group.api'
+import { useLeaveGroupMutation } from '../../../lib/apis/group/leave-group.api'
+import { useMeetingsByGroup } from '../../../lib/apis/meeting/list-meeting-by-group.api'
+import { useElections } from '../../../lib/apis/election/list-elections.api'
 
 const route = useRoute()
 const router = useRouter()
 
-const loading = ref(true)
-const error = ref<string | null>(null)
-const group = ref<GroupWithDetails | null>(null)
 const showDeleteModal = ref(false)
 const showLeaveModal = ref(false)
-const deleting = ref(false)
-const leaving = ref(false)
 
 // Get group ID from route params
 const groupId = computed(() => route.params.groupId as string)
 
+// Use Vue Query for fetching group details
+const { 
+  data: group, 
+  isLoading: loading, 
+  isError, 
+  error: errorMessage 
+} = useGroupDetails(groupId)
+
+// Delete group mutation
+const deleteGroupMutation = useDeleteGroupMutation()
+
+// Leave group mutation  
+const leaveGroupMutation = useLeaveGroupMutation()
+
+// Fetch meetings for this group
+const { 
+  data: meetings, 
+  isLoading: meetingsLoading 
+} = useMeetingsByGroup(groupId.value)
+
+// Fetch all elections and filter by group
+const { 
+  data: allElections, 
+  isLoading: electionsLoading 
+} = useElections()
+
+// Filter meetings for this group
+const groupMeetings = computed(() => {
+  return (meetings.value || []).slice(0, 3) // Show up to 3 meetings
+})
+
+// Filter elections for this group
+const groupElections = computed(() => {
+  if (!allElections.value || !group.value) return []
+  return allElections.value
+    .filter((e: any) => {
+      const electionGroupId = (e.groupId as any)?._id || e.groupId
+      return electionGroupId === groupId.value
+    })
+    .slice(0, 3) // Show up to 3 elections
+})
+
 // Separate creator from regular members
 const creatorMember = computed(() => {
   if (!group.value?.members) return null
-  return group.value.members.find(m => m.role === 'admin')
+  return group.value.members.find((m: GroupMemberWithUser) => m.role === 'admin')
 })
 
 const regularMembers = computed(() => {
   if (!group.value?.members) return []
-  return group.value.members.filter(m => m.role !== 'admin')
+  return group.value.members.filter((m: GroupMemberWithUser) => m.role !== 'admin')
 })
 
 // Format date helper
@@ -280,129 +430,60 @@ const formatDate = (dateStr: string): string => {
   })
 }
 
+// Format meeting date
+const formatMeetingDate = (dateStr: string): string => {
+  const date = new Date(dateStr)
+  const today = new Date()
+  const tomorrow = new Date(today)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  
+  if (date.toDateString() === today.toDateString()) {
+    return 'Today'
+  } else if (date.toDateString() === tomorrow.toDateString()) {
+    return 'Tomorrow'
+  } else {
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  }
+}
+
+// Format meeting time
+const formatMeetingTime = (dateStr: string): string => {
+  const date = new Date(dateStr)
+  return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+}
+
+// Format election date
+const formatElectionDate = (dateStr: string): string => {
+  const date = new Date(dateStr)
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+// Get meeting status
+const getMeetingStatus = (from: string, to: string): 'active' | 'upcoming' | 'past' => {
+  const now = new Date()
+  const fromDate = new Date(from)
+  const toDate = new Date(to)
+  
+  if (now >= fromDate && now <= toDate) return 'active'
+  if (now < fromDate) return 'upcoming'
+  return 'past'
+}
+
 // Go back to chat
 const goBack = () => {
   router.push('/')
-}
-
-// Load group details
-const loadGroupDetails = async () => {
-  loading.value = true
-  error.value = null
-  
-  try {
-    // For mock data, we'll simulate loading
-    await new Promise(resolve => setTimeout(resolve, 500))
-    
-    // In real app, this would be an API call
-    group.value = {
-      _id: groupId.value,
-      name: 'Family Group',
-      avatar: 'https://ui-avatars.com/api/?name=Family&background=10b981&color=fff',
-      description: 'Family updates and announcements. We use this group to share important updates about family events, gatherings, and important news.',
-      createdBy: {
-        _id: 'user_1',
-        name: 'Alice Johnson',
-        avatar: 'https://ui-avatars.com/api/?name=Alice+Johnson&background=7c3aed&color=fff',
-        email: 'alice@example.com',
-        status: 'online',
-        role: 'member',
-      },
-      createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-      memberCount: 5,
-      members: [
-        {
-          _id: 'member_1',
-          user: {
-            _id: 'user_1',
-            name: 'Alice Johnson',
-            avatar: 'https://ui-avatars.com/api/?name=Alice+Johnson&background=7c3aed&color=fff',
-            email: 'alice@example.com',
-            status: 'online',
-            role: 'member',
-          },
-          role: 'admin',
-          joinedAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-        },
-        {
-          _id: 'member_2',
-          user: {
-            _id: 'user_2',
-            name: 'Bob Smith',
-            avatar: 'https://ui-avatars.com/api/?name=Bob+Smith&background=059669&color=fff',
-            email: 'bob@example.com',
-            status: 'online',
-            role: 'member',
-          },
-          role: 'member',
-          joinedAt: new Date(Date.now() - 25 * 24 * 60 * 60 * 1000).toISOString(),
-        },
-        {
-          _id: 'member_3',
-          user: {
-            _id: 'user_3',
-            name: 'Carol White',
-            avatar: 'https://ui-avatars.com/api/?name=Carol+White&background=dc2626&color=fff',
-            email: 'carol@example.com',
-            status: 'away',
-            role: 'member',
-          },
-          role: 'member',
-          joinedAt: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString(),
-        },
-        {
-          _id: 'member_4',
-          user: {
-            _id: 'user_current',
-            name: 'John Doe',
-            avatar: 'https://ui-avatars.com/api/?name=John+Doe&background=random',
-            email: 'john@example.com',
-            status: 'online',
-            role: 'member',
-          },
-          role: 'member',
-          joinedAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(),
-        },
-        {
-          _id: 'member_5',
-          user: {
-            _id: 'user_5',
-            name: 'Emma Davis',
-            avatar: 'https://ui-avatars.com/api/?name=Emma+Davis&background=2563eb&color=fff',
-            email: 'emma@example.com',
-            status: 'offline',
-            role: 'member',
-          },
-          role: 'member',
-          joinedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-        },
-      ],
-      isCreator: currentUser._id === 'user_1', // Change to false to test non-creator view
-      isMember: true,
-    }
-  } catch (err) {
-    error.value = 'Failed to load group details. Please try again.'
-    console.error('Error loading group details:', err)
-  } finally {
-    loading.value = false
-  }
 }
 
 // Handle delete group
 const handleDeleteGroup = async () => {
   if (!group.value) return
   
-  deleting.value = true
   try {
-    // In real app, this would be an API call
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    
+    await deleteGroupMutation.mutateAsync(groupId.value)
     showDeleteModal.value = false
     router.push('/')
   } catch (err) {
     console.error('Error deleting group:', err)
-  } finally {
-    deleting.value = false
   }
 }
 
@@ -410,23 +491,27 @@ const handleDeleteGroup = async () => {
 const handleLeaveGroup = async () => {
   if (!group.value) return
   
-  leaving.value = true
   try {
-    // In real app, this would be an API call
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    
+    await leaveGroupMutation.mutateAsync(groupId.value)
     showLeaveModal.value = false
     router.push('/')
   } catch (err) {
     console.error('Error leaving group:', err)
-  } finally {
-    leaving.value = false
   }
 }
 
-// Load on mount
-onMounted(() => {
-  loadGroupDetails()
-})
+// Get error message
+const getErrorMessage = () => {
+  if (errorMessage.value) {
+    return errorMessage.value instanceof Error 
+      ? errorMessage.value.message 
+      : 'Failed to load group details. Please try again.'
+  }
+  return 'Failed to load group details. Please try again.'
+}
+
+// Computed loading state for buttons
+const deleting = computed(() => deleteGroupMutation.isPending.value)
+const leaving = computed(() => leaveGroupMutation.isPending.value)
 </script>
 

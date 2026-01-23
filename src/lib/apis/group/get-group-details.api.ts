@@ -7,10 +7,15 @@ const fetchGroupDetails = async (groupId: ObjectId): Promise<GroupWithDetails> =
   return data.data
 }
 
-export const useGroupDetails = (groupId: ObjectId) => {
+type GroupIdInput = ObjectId | { value: ObjectId }
+
+export const useGroupDetails = (groupId: GroupIdInput) => {
+  // Get the actual string value if it's a computed ref
+  const groupIdValue = (groupId as { value: ObjectId }).value ?? (groupId as ObjectId)
+
   return useQuery({
-    queryKey: ['groups', groupId, 'details'],
-    queryFn: () => fetchGroupDetails(groupId),
-    enabled: !!groupId,
+    queryKey: ['groups', groupIdValue, 'details'],
+    queryFn: () => fetchGroupDetails(groupIdValue),
+    enabled: !!groupIdValue,
   })
 }
