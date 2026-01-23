@@ -1,5 +1,25 @@
 <template>
   <div class="flex flex-col h-full w-full bg-background">
+    <!-- Delete Chat Modal -->
+    <DeleteChatModal
+      :is-open="isDeleteModalOpen"
+      :chat-name="chat?.name"
+      @close="isDeleteModalOpen = false"
+      @confirm="confirmDeleteChat"
+    />
+
+    <!-- Toast Notification -->
+    <Transition name="toast">
+      <div
+        v-if="toast.show"
+        class="fixed bottom-6 right-6 px-6 py-4 rounded-xl shadow-lg flex items-center gap-3 z-50"
+        :class="toast.type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'"
+      >
+        <i :class="toast.type === 'success' ? 'pi pi-check-circle' : 'pi pi-times-circle'" class="text-xl"></i>
+        <span class="font-medium">{{ toast.message }}</span>
+      </div>
+    </Transition>
+
     <!-- No Chat Selected State -->
     <div
       v-if="!chat"
@@ -81,40 +101,62 @@
                 v-if="showOptionsMenu"
                 class="absolute right-0 mt-2 w-56 bg-popover rounded-lg shadow-lg border border-muted py-1 z-50"
               >
-                <router-link
-                  :to="`/group/${chatGroupId}`"
-                  class="flex items-center gap-3 px-4 py-2 text-primary  hover:bg-primary/10 cursor-pointer transition-colors duration250"
-                  @click="showOptionsMenu = false"
-                >
-                  <i class="pi pi-info-circle text-secondary"></i>
-                  <span>View Group Info</span>
-                </router-link>
-                <div class="border-t border-muted my-1"></div>
-                <button
-                  class="flex items-center gap-3 w-full px-4 py-2 text-primary  hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
-                >
-                  <i class="pi pi-user-plus text-secondary"></i>
-                  <span>Add Members</span>
-                </button>
-                <button
-                  class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
-                >
-                  <i class="pi pi-calendar text-secondary"></i>
-                  <span>Schedule Meeting</span>
-                </button>
-                <button
-                  class="flex items-center gap-3 w-full px-4 py-2 text-primary  hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
-                >
-                  <i class="pi pi-envelope text-secondary"></i>
-                  <span>Invite Members</span>
-                </button>
-                <div class="border-t border-muted my-1"></div>
-                <button
-                  class="flex items-center gap-3 w-full px-4 py-2 text-orange-600  hover:bg-orange-500 hover:text-white cursor-pointer transition-colors duration250 text-left"
-                >
-                  <i class="pi pi-sign-out"></i>
-                  <span>Leave Group</span>
-                </button>
+                <!-- Direct Chat Menu Options -->
+                <template v-if="isDirectChat">
+                  <button
+                    @click="viewMoreDetails"
+                    class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
+                  >
+                    <i class="pi pi-user text-secondary"></i>
+                    <span>View More Details</span>
+                  </button>
+                  <div class="border-t border-muted my-1"></div>
+                  <button
+                    @click="isDeleteModalOpen = true"
+                    class="flex items-center gap-3 w-full px-4 py-2 text-red-500 hover:bg-red-50 cursor-pointer transition-colors duration250 text-left"
+                  >
+                    <i class="pi pi-trash"></i>
+                    <span>Delete Chat</span>
+                  </button>
+                </template>
+
+                <!-- Group Chat Menu Options -->
+                <template v-else>
+                  <router-link
+                    :to="`/group/${chatGroupId}`"
+                    class="flex items-center gap-3 px-4 py-2 text-primary hover:bg-primary/10 cursor-pointer transition-colors duration250"
+                    @click="showOptionsMenu = false"
+                  >
+                    <i class="pi pi-info-circle text-secondary"></i>
+                    <span>View Group Info</span>
+                  </router-link>
+                  <div class="border-t border-muted my-1"></div>
+                  <button
+                    class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
+                  >
+                    <i class="pi pi-user-plus text-secondary"></i>
+                    <span>Add Members</span>
+                  </button>
+                  <button
+                    class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
+                  >
+                    <i class="pi pi-calendar text-secondary"></i>
+                    <span>Schedule Meeting</span>
+                  </button>
+                  <button
+                    class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
+                  >
+                    <i class="pi pi-envelope text-secondary"></i>
+                    <span>Invite Members</span>
+                  </button>
+                  <div class="border-t border-muted my-1"></div>
+                  <button
+                    class="flex items-center gap-3 w-full px-4 py-2 text-orange-600 hover:bg-orange-50 cursor-pointer transition-colors duration250 text-left"
+                  >
+                    <i class="pi pi-sign-out"></i>
+                    <span>Leave Group</span>
+                  </button>
+                </template>
               </div>
             </transition>
           </div>
@@ -284,13 +326,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted, reactive } from 'vue'
 import type { UIChat, MessageWithDetails } from '../../../../lib/typings/index.typings'
 import { useMessages } from '../../../../lib/apis/message/list-messages.api'
 import { useSendMessage } from '../../../../lib/apis/message/send-message.api'
+import { useDeleteChatMutation } from '../../../../lib/apis/chat/delete-chat.api'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
 import { getInitials } from '@/helper'
+import DeleteChatModal from './DeleteChatModal.vue'
+import { useRouter } from 'vue-router'
 
 interface Props {
   chat: UIChat | null
@@ -299,7 +344,9 @@ interface Props {
 const props = defineProps<Props>()
 const emit = defineEmits<{
   (e: 'add-user'): void
+  (e: 'chat-deleted'): void
 }>()
+const router = useRouter()
 const themeStore = useThemeStore()
 const authStore = useAuthStore()
 const currentUser = authStore.getUser()
@@ -310,6 +357,59 @@ const isTyping = ref(false)
 const showOptionsMenu = ref(false)
 const optimisticMessages = ref<MessageWithDetails[]>([])
 const currentConversationId = ref<string | undefined>(undefined)
+
+// Delete modal state
+const isDeleteModalOpen = ref(false)
+
+// Toast state
+const toast = reactive({
+  show: false,
+  message: '',
+  type: 'success' as 'success' | 'error'
+})
+
+// Show toast notification
+const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+  toast.message = message
+  toast.type = type
+  toast.show = true
+  setTimeout(() => {
+    toast.show = false
+  }, 3000)
+}
+
+// Computed property to check if chat is direct
+const isDirectChat = computed(() => {
+  return props.chat?.type === 'direct'
+})
+
+// Delete chat mutation
+const deleteChatMutation = useDeleteChatMutation()
+
+// Handle delete chat confirmation
+const confirmDeleteChat = async () => {
+  if (!props.chat) return
+  
+  try {
+    await deleteChatMutation.mutateAsync(props.chat._id)
+    showToast('Chat deleted successfully', 'success')
+    isDeleteModalOpen.value = false
+    // Emit event to parent to clear selected chat and refresh list
+    emit('chat-deleted')
+  } catch (error) {
+    console.error('Failed to delete chat:', error)
+    showToast('Failed to delete chat', 'error')
+  }
+}
+
+// Navigate to user profile for direct chats
+const viewMoreDetails = () => {
+  if (props.chat?.type === 'direct') {
+    // TODO: Navigate to user profile page
+    // For now, we'll just close the menu
+    showOptionsMenu.value = false
+  }
+}
 
 // Computed property for group ID with null safety
 const chatGroupId = computed(() => {
@@ -466,4 +566,42 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
 })
 </script>
+
+<style scoped>
+/* Toast transitions */
+.toast-enter-active {
+  animation: slideInRight 0.3s ease-out;
+}
+
+.toast-leave-active {
+  animation: slideOutRight 0.3s ease-in;
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideOutRight {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+</style>
 
