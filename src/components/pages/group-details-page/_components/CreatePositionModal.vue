@@ -134,7 +134,8 @@ const handleSubmit = () => {
 
   const data: CreatePositionRequest = {
     electionId: props.electionId,
-    position: form.position.trim()
+    position: form.position.trim(),
+    description: form.description.trim() || undefined
   }
 
   emit('submit', data)

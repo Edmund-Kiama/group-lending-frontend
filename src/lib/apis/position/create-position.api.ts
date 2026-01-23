@@ -13,7 +13,10 @@ export const useCreatePositionMutation = () => {
   return useMutation({
     mutationFn: createPosition,
     onSuccess: () => {
+      // Invalidate positions query
       queryClient.invalidateQueries({ queryKey: ['positions'] })
+      // Invalidate elections query to update positionCount
+      queryClient.invalidateQueries({ queryKey: ['elections'] })
     },
   })
 }

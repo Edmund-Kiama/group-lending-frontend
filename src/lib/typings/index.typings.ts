@@ -392,6 +392,7 @@ export interface Election {
   date_from: Date | string
   groupId: ObjectId | Group
   created_by: ObjectId | User
+  positionCount?: number
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -416,6 +417,7 @@ export interface ElectionWithDetails extends Election {
 export interface Position {
   _id: ObjectId
   position: string
+  description?: string
   electionId: ObjectId | Election
   created_by: ObjectId | User
   createdAt?: Date | string
@@ -520,6 +522,7 @@ export interface PositionResponse {
 
 export interface CreatePositionRequest {
   position: string
+  description?: string
   electionId: ObjectId
 }
 
