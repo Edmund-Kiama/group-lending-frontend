@@ -1,5 +1,11 @@
 <template>
   <div class="flex flex-col h-full bg-bacground">
+    <!-- Create Chat Modal -->
+    <CreateChatModal
+      :is-open="isCreateChatModalOpen"
+      @close="isCreateChatModalOpen = false"
+      @select-user="handleUserSelected"
+    />
     <!-- Header -->
     <div
       class="flex items-center justify-between p-4"
@@ -57,15 +63,21 @@
       <div class="relative text-primary">
           <i
           class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-400"
-          @click="toggleShowOptions"
           style="color: #708090"
         ></i>
         <input
           v-model="searchQuery"
           type="text"
           placeholder="Search or start new chat"
-          class="w-full pl-10 pr-4 py-2 bg-popover rounded-full text-sm placeholder-secondary focus:outline-none focus:ring-2 focus:ring-accent"
+          class="w-full pl-10 pr-10 py-2 bg-popover rounded-full text-sm placeholder-secondary focus:outline-none focus:ring-2 focus:ring-accent"
         />
+        <button
+          @click="openCreateChatModal"
+          class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full"
+          aria-label="Create new chat"
+        >
+          <i class="pi pi-plus text-secondary hover:text-accent transition-colors duration250 "></i>
+        </button>
       </div>
     </div>
 
@@ -180,9 +192,10 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
-import type { UIChat, CurrentUser } from '../../../../lib/typings/index.typings'
+import type { UIChat, CurrentUser, User } from '../../../../lib/typings/index.typings'
 import { currentUser as currentUserData } from '../../../../lib/mockData'
 import { useChats } from '../../../../lib/apis/chat/list-chats.api'
+import CreateChatModal from './CreateChatModal.vue'
 
 interface Props {
   selectedChat?: UIChat | null
@@ -196,12 +209,15 @@ const currentUser = authStore.getUser()
 
 const emit = defineEmits<{
   'select-chat': [chat: UIChat]
+  'create-chat': []
+  'create-chat-with-user': [user: User]
 }>()
 
 // const currentUser = ref<CurrentUser>(currentUserData)
 const searchQuery = ref('')
 const isShowOptions = ref(false)
 const activeFilter = ref<'all' | 'group' | 'direct'>('all')
+const isCreateChatModalOpen = ref(false)
 
 const filters = [
   { label: 'All', value: 'all' as const },
@@ -245,6 +261,14 @@ const toggleShowOptions = (e: Event) => {
 
 const closeMenu = () => {
   isShowOptions.value = false
+}
+
+const openCreateChatModal = () => {
+  isCreateChatModalOpen.value = true
+}
+
+const handleUserSelected = (user: User) => {
+  emit('create-chat-with-user', user)
 }
 
 function logout() {

@@ -35,7 +35,7 @@
         <div
           class="w-full md:w-100 shrink-0 border-r border-secondary/20 h-full"
         >
-          <ChatList :selected-chat="selectedChat" @select-chat="handleSelectChat" />
+          <ChatList :selected-chat="selectedChat" @select-chat="handleSelectChat" @create-chat-with-user="handleUserSelected" />
         </div>
 
         <!-- Chat Window -->
@@ -65,15 +65,18 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import type { UIChat } from '../../../lib/typings/index.typings'
+import type { UIChat, User } from '../../../lib/typings/index.typings'
 import ChatList from './_components/ChatList.vue'
 import ChatWindow from './_components/ChatWindow.vue'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
 import { getInitials } from '@/helper'
+import { useCreateChatMutation } from '@/lib/apis/chat/create-chat.api'
+import { useDirectChat } from '@/lib/apis/chat/get-or-create-direct-chat.api'
 
 const themeStore = useThemeStore()
 const authStore = useAuthStore()
+const createChatMutation = useCreateChatMutation()
 
 const selectedChat = ref<UIChat | null>(null)
 const isMembersSidebarOpen = ref(false)
@@ -87,6 +90,29 @@ const currentUser = computed(() => ({
 const handleSelectChat = (chat: UIChat) => {
   selectedChat.value = chat
   isMembersSidebarOpen.value = false
+}
+
+const handleUserSelected = async (user: User) => {
+  try {
+    // Create a direct chat with the selected user
+    const result = await createChatMutation.mutateAsync({
+      type: 'direct',
+      participantIds: [user._id],
+    })
+
+    if (result.data) {
+      // Select the newly created chat
+      const newChat: UIChat = {
+        _id: result.data._id,
+        name: user.name,
+        avatar: user.avatar || '',
+        type: 'direct',
+      }
+      selectedChat.value = newChat
+    }
+  } catch (error) {
+    console.error('Failed to create chat:', error)
+  }
 }
 </script>
 
