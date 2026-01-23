@@ -407,44 +407,21 @@ const sendMessage = async () => {
   const content = messageInput.value.trim()
   const chatId = props.chat._id
 
-  // Create optimistic message
-  const optimisticMessage: MessageWithDetails = {
-    _id: `temp-${Date.now()}`,
-    conversationId: chatId,
-    senderId: '',
-    type: 'text',
-    text: content,
-    createdAt: new Date().toISOString(),
-    isOwnMessage: true,
-  }
-
-  // Add to optimistic messages
-  optimisticMessages.value.push(optimisticMessage)
+  // Store the input value for potential retry
+  const failedContent = messageInput.value
   messageInput.value = ''
-  
-  // Scroll to show the new message
-  await scrollToBottom()
 
   try {
-    // Send to API
-    const sentMessage = await sendMessageApi({
+    // Send to API - cache refetch will update the UI
+    await sendMessageApi({
       conversationId: chatId,
       type: 'text',
       text: content,
     })
-
-    // Replace optimistic message with actual message from API
-    const index = optimisticMessages.value.findIndex(m => m._id === optimisticMessage._id)
-    if (index !== -1) {
-      optimisticMessages.value[index] = {
-        ...sentMessage,
-        isOwnMessage: true,
-      } as MessageWithDetails
-    }
   } catch (error) {
     console.error('Failed to send message:', error)
-    // Remove optimistic message on failure
-    optimisticMessages.value = optimisticMessages.value.filter(m => m._id !== optimisticMessage._id)
+    // Restore input on failure
+    messageInput.value = failedContent
   }
 }
 
