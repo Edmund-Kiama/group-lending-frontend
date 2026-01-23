@@ -268,6 +268,7 @@ export interface GroupMeeting {
   invited: MeetingInvitedUser[]
   groupId: ObjectId | Group
   time: MeetingTime
+  notes?: string
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -310,6 +311,7 @@ export interface CreateMeetingRequest {
   groupId: ObjectId
   time: MeetingTime
   invited?: ObjectId[] // Array of user IDs, empty = all group members
+  notes?: string
 }
 
 export interface MeetingResponseRequest {
@@ -333,6 +335,7 @@ export interface GroupInvite {
   receiverId: ObjectId | User
   groupId: ObjectId | Group
   status: 'pending' | 'accepted' | 'declined'
+  message?: string
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -365,6 +368,7 @@ export interface InviteResponse {
 export interface CreateInviteRequest {
   receiverId: ObjectId
   groupId: ObjectId
+  message?: string
 }
 
 export interface InviteResponseRequest {

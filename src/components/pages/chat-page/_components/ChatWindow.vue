@@ -8,6 +8,39 @@
       @confirm="confirmDeleteChat"
     />
 
+    <!-- Leave Group Modal -->
+    <LeaveGroupModal
+      :is-open="isLeaveGroupModalOpen"
+      :group-name="chat?.name"
+      :is-loading="isLeavingGroup"
+      @close="isLeaveGroupModalOpen = false"
+      @confirm="confirmLeaveGroup"
+    />
+
+    <!-- Schedule Meeting Modal -->
+    <ChatMeetingModal
+      :is-open="isMeetingModalOpen"
+      :group-id="chatGroupId"
+      :group-name="chat?.name || ''"
+      :group-avatar="chat?.avatar"
+      :available-users="groupMembers"
+      :loading="isCreatingMeeting"
+      @close="isMeetingModalOpen = false"
+      @submit="handleCreateMeeting"
+    />
+
+    <!-- Invite Members Modal -->
+    <ChatInviteModal
+      :is-open="isInviteModalOpen"
+      :group-id="chatGroupId"
+      :group-name="chat?.name || ''"
+      :group-avatar="chat?.avatar"
+      :non-members="nonGroupMembers"
+      :loading="isCreatingInvite"
+      @close="isInviteModalOpen = false"
+      @submit="handleCreateInvite"
+    />
+
     <!-- Toast Notification -->
     <Transition name="toast">
       <div
@@ -138,12 +171,14 @@
                     <span>Add Members</span>
                   </button>
                   <button
+                    @click="openMeetingModal"
                     class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
                   >
                     <i class="pi pi-calendar text-secondary"></i>
                     <span>Schedule Meeting</span>
                   </button>
                   <button
+                    @click="openInviteModal"
                     class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
                   >
                     <i class="pi pi-envelope text-secondary"></i>
@@ -151,6 +186,7 @@
                   </button>
                   <div class="border-t border-muted my-1"></div>
                   <button
+                    @click="openLeaveGroupModal"
                     class="flex items-center gap-3 w-full px-4 py-2 text-orange-600 hover:bg-orange-50 cursor-pointer transition-colors duration250 text-left"
                   >
                     <i class="pi pi-sign-out"></i>
@@ -327,14 +363,21 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, reactive } from 'vue'
-import type { UIChat, MessageWithDetails } from '../../../../lib/typings/index.typings'
+import type { UIChat, MessageWithDetails, User, MeetingTime, ChatMember } from '../../../../lib/typings/index.typings'
 import { useMessages } from '../../../../lib/apis/message/list-messages.api'
 import { useSendMessage } from '../../../../lib/apis/message/send-message.api'
 import { useDeleteChatMutation } from '../../../../lib/apis/chat/delete-chat.api'
+import { useCreateMeetingMutation } from '../../../../lib/apis/meeting/create-meeting.api'
+import { useCreateInviteMutation } from '../../../../lib/apis/group-invite/create-invite.api'
+import { useLeaveGroupMutation } from '../../../../lib/apis/group/leave-group.api'
+import { useUsers } from '../../../../lib/apis/user/list-users.api'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
 import { getInitials } from '@/helper'
 import DeleteChatModal from './DeleteChatModal.vue'
+import LeaveGroupModal from './LeaveGroupModal.vue'
+import ChatMeetingModal from './ChatMeetingModal.vue'
+import ChatInviteModal from './ChatInviteModal.vue'
 import { useRouter } from 'vue-router'
 
 interface Props {
@@ -361,6 +404,18 @@ const currentConversationId = ref<string | undefined>(undefined)
 // Delete modal state
 const isDeleteModalOpen = ref(false)
 
+// Leave Group modal state
+const isLeaveGroupModalOpen = ref(false)
+const isLeavingGroup = ref(false)
+
+// Meeting modal state
+const isMeetingModalOpen = ref(false)
+const isCreatingMeeting = ref(false)
+
+// Invite modal state
+const isInviteModalOpen = ref(false)
+const isCreatingInvite = ref(false)
+
 // Toast state
 const toast = reactive({
   show: false,
@@ -383,8 +438,44 @@ const isDirectChat = computed(() => {
   return props.chat?.type === 'direct'
 })
 
+// Get group members from chat
+const groupMembers = computed(() => {
+  if (!props.chat?.members) return []
+  return props.chat.members.map(m => ({
+    _id: m._id,
+    name: m.name,
+    avatar: m.avatar,
+    email: '',
+    status: m.status || 'offline' as const
+  }))
+})
+
+// Filter out current user for invite selection
+const availableInviteUsers = computed(() => {
+  return groupMembers.value.filter(m => m._id !== currentUser?._id)
+})
+
+// Fetch all users for invite filtering
+const { data: allUsers } = useUsers()
+
+// Get users who are NOT group members (for invite modal)
+const nonGroupMembers = computed(() => {
+  if (!allUsers.value) return []
+  const groupMemberIds = new Set(groupMembers.value.map(m => m._id))
+  return allUsers.value.filter(user => !groupMemberIds.has(user._id))
+})
+
 // Delete chat mutation
 const deleteChatMutation = useDeleteChatMutation()
+
+// Leave group mutation
+const leaveGroupMutation = useLeaveGroupMutation()
+
+// Create meeting mutation
+const createMeetingMutation = useCreateMeetingMutation()
+
+// Create invite mutation
+const createInviteMutation = useCreateInviteMutation()
 
 // Handle delete chat confirmation
 const confirmDeleteChat = async () => {
@@ -400,6 +491,81 @@ const confirmDeleteChat = async () => {
     console.error('Failed to delete chat:', error)
     showToast('Failed to delete chat', 'error')
   }
+}
+
+// Handle leave group confirmation
+const confirmLeaveGroup = async () => {
+  const groupId = chatGroupId.value
+  if (!groupId) return
+  
+  isLeavingGroup.value = true
+  try {
+    await leaveGroupMutation.mutateAsync(groupId)
+    showToast('You have left the group successfully', 'success')
+    isLeaveGroupModalOpen.value = false
+    // Emit event to parent to clear selected chat and refresh list
+    emit('chat-deleted')
+  } catch (error) {
+    console.error('Failed to leave group:', error)
+    showToast('Failed to leave group', 'error')
+  } finally {
+    isLeavingGroup.value = false
+  }
+}
+
+// Open leave group modal
+const openLeaveGroupModal = () => {
+  showOptionsMenu.value = false
+  isLeaveGroupModalOpen.value = true
+}
+
+// Handle create meeting
+const handleCreateMeeting = async (data: { groupId: string; location: string; time: MeetingTime; invited?: string[]; notes?: string }) => {
+  isCreatingMeeting.value = true
+  try {
+    await createMeetingMutation.mutateAsync(data)
+    showToast('Meeting scheduled successfully', 'success')
+    isMeetingModalOpen.value = false
+  } catch (error) {
+    console.error('Failed to create meeting:', error)
+    showToast('Failed to schedule meeting', 'error')
+  } finally {
+    isCreatingMeeting.value = false
+  }
+}
+
+// Handle create invite
+const handleCreateInvite = async (data: { groupId: string; receiverIds: string[]; message?: string }) => {
+  isCreatingInvite.value = true
+  try {
+    // Create invites for each selected user
+    for (const receiverId of data.receiverIds) {
+      await createInviteMutation.mutateAsync({
+        groupId: data.groupId,
+        receiverId,
+        ...(data.message ? { message: data.message } : {})
+      })
+    }
+    showToast('Invite(s) sent successfully', 'success')
+    isInviteModalOpen.value = false
+  } catch (error) {
+    console.error('Failed to create invite:', error)
+    showToast('Failed to send invite(s)', 'error')
+  } finally {
+    isCreatingInvite.value = false
+  }
+}
+
+// Open meeting modal
+const openMeetingModal = () => {
+  showOptionsMenu.value = false
+  isMeetingModalOpen.value = true
+}
+
+// Open invite modal
+const openInviteModal = () => {
+  showOptionsMenu.value = false
+  isInviteModalOpen.value = true
 }
 
 // Navigate to user profile for direct chats
