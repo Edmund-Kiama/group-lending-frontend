@@ -28,8 +28,21 @@
             :to="`/group/${typeof chat.groupId === 'object' ? chat.groupId._id : chat.groupId}`"
             class="flex items-center gap-3 group"
           >
-            <img :src="chat.avatar" :alt="chat.name" class="w-10 h-10 rounded-full object-cover group-hover:opacity-80 transition-opacity" />
-            <div>
+          <div class="w-10 h-10 rounded-full overflow-hidden">
+            <img
+              v-if="chat.avatar"
+              :src="chat.avatar"
+              :alt="chat.name"
+              class="w-10 h-10 rounded-full object-cover"
+            />
+            <div
+              v-else
+              class="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center text-accent font-medium text-sm"
+            >
+              {{ getInitials(chat.name) }}
+            </div>
+          </div>  
+          <div>
               <h3 class="font-medium text-primary group-hover:underline decoration-2 underline-offset-2">{{ chat.name }}</h3>
               <p class="text-xs text-secondary">
                 {{ chat.members?.length || 0 }} members
@@ -259,6 +272,7 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import type { UIChat, MessageWithDetails } from '../../../../lib/typings/index.typings'
 import { mockAPI } from '../../../../lib/mockData'
 import { useThemeStore } from '@/stores/theme.store'
+import { getInitials } from '@/helper'
 
 interface Props {
   chat: UIChat | null

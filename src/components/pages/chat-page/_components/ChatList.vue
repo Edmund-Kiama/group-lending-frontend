@@ -53,7 +53,7 @@
     </div>
 
     <!-- Search Bar -->
-    <div class="py-3">
+    <div class="py-3 px-2">
       <div class="relative text-primary">
           <i
           class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-400"
@@ -64,7 +64,7 @@
           v-model="searchQuery"
           type="text"
           placeholder="Search or start new chat"
-          class="w-full pl-10 pr-4 py-2 bg-popover rounded-lg text-sm placeholder-secondary focus:outline-none focus:ring-2 focus:ring-accent"
+          class="w-full pl-10 pr-4 py-2 bg-popover rounded-full text-sm placeholder-secondary focus:outline-none focus:ring-2 focus:ring-accent"
         />
       </div>
     </div>
@@ -120,7 +120,7 @@
             <div
               v-if="chat.avatar"
               class="w-12 h-12 rounded-full overflow-hidden"
-            >
+            >getInitials
               <img :src="chat.avatar" :alt="chat.name" class="w-12 h-12 rounded-full object-cover" />
             </div>
             <div
@@ -192,12 +192,13 @@ const props = defineProps<Props>()
 const router = useRouter()
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
+const currentUser = authStore.getUser()
 
 const emit = defineEmits<{
   'select-chat': [chat: UIChat]
 }>()
 
-const currentUser = ref<CurrentUser>(currentUserData)
+// const currentUser = ref<CurrentUser>(currentUserData)
 const searchQuery = ref('')
 const isShowOptions = ref(false)
 const activeFilter = ref<'all' | 'group' | 'direct'>('all')

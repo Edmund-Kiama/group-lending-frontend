@@ -34,7 +34,6 @@
         <!-- Chat List Sidebar -->
         <div
           class="w-full md:w-100 shrink-0 border-r border-secondary/20 h-full"
-          :class="{ 'hidden md:flex': selectedChat }"
         >
           <ChatList :selected-chat="selectedChat" @select-chat="handleSelectChat" />
         </div>
@@ -71,6 +70,7 @@ import ChatList from './_components/ChatList.vue'
 import ChatWindow from './_components/ChatWindow.vue'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
+import { getInitials } from '@/helper'
 
 const themeStore = useThemeStore()
 const authStore = useAuthStore()
@@ -83,16 +83,6 @@ const currentUser = computed(() => ({
   name: authStore.user?.name || 'User',
   avatar: authStore.user?.avatar || null,
 }))
-
-// Helper function to get initials from a name
-const getInitials = (name: string): string => {
-  if (!name) return '??'
-  const parts = name.trim().split(' ')
-  if (parts.length === 1) {
-    return parts[0].slice(0, 2).toUpperCase()
-  }
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-}
 
 const handleSelectChat = (chat: UIChat) => {
   selectedChat.value = chat
