@@ -15,6 +15,7 @@ export const useAddMemberMutation = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['groups'] })
       queryClient.invalidateQueries({ queryKey: ['memberships'] })
+      queryClient.invalidateQueries({ queryKey: ['chats'] })
     },
   })
 }

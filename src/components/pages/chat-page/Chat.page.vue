@@ -40,7 +40,7 @@
 
         <!-- Chat Window -->
         <div class="flex-1 h-full" :class="{ 'hidden md:flex': !selectedChat }">
-          <ChatWindow :chat="selectedChat" @add-user="handleAddUser" @chat-deleted="handleChatDeleted" />
+          <ChatWindow :chat="selectedChat" @add-user="handleAddUser" @chat-deleted="handleChatDeleted" @members-added="handleMembersAdded" />
         </div>
 
         <!-- Mobile Back Button -->
@@ -73,6 +73,7 @@ import { useAuthStore } from '@/stores/auth.store'
 import { getInitials } from '@/helper'
 import { useCreateChatMutation } from '@/lib/apis/chat/create-chat.api'
 import { useDirectChat } from '@/lib/apis/chat/get-or-create-direct-chat.api'
+import { fetchChatById } from '@/lib/apis/chat/get-chat-by-id.api'
 
 const themeStore = useThemeStore()
 const authStore = useAuthStore()
@@ -123,6 +124,20 @@ const handleAddUser = () => {
 const handleChatDeleted = () => {
   // Clear selected chat after deletion
   selectedChat.value = null
+}
+
+const handleMembersAdded = async () => {
+  // Refetch the current chat to get updated member count
+  if (selectedChat.value?._id) {
+    try {
+      const updatedChat = await fetchChatById(selectedChat.value._id)
+      if (updatedChat) {
+        selectedChat.value = updatedChat
+      }
+    } catch (error) {
+      console.error('Failed to refresh chat:', error)
+    }
+  }
 }
 </script>
 

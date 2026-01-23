@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { http } from '../http'
 import type { GetChatByIdResponse, ObjectId } from '@/lib/typings/index.typings'
 
-const fetchChatById = async (chatId: ObjectId) => {
+export const fetchChatById = async (chatId: ObjectId) => {
   const { data } = await http.get<GetChatByIdResponse>(`/chat/${chatId}`)
   return data.data
 }

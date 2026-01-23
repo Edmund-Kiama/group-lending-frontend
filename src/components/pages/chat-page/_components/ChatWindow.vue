@@ -41,6 +41,18 @@
       @submit="handleCreateInvite"
     />
 
+    <!-- Add Members Modal -->
+    <AddMembersModal
+      :is-open="isAddMembersModalOpen"
+      :group-id="chatGroupId"
+      :group-name="chat?.name || ''"
+      :group-avatar="chat?.avatar"
+      :non-members="nonGroupMembers"
+      :loading="isAddingMembers"
+      @close="isAddMembersModalOpen = false"
+      @submit="handleAddMembers"
+    />
+
     <!-- Toast Notification -->
     <Transition name="toast">
       <div
@@ -106,7 +118,7 @@
         <div class="flex items-center gap-2">
           <button
             v-if="chat?.type === 'group' && currentUser?.role === 'admin'"
-            @click="$emit('add-user')"
+              @click="openAddMembersModal"
             class="p-2 rounded-full hover:bg-secondary-100 transition-colors"
             aria-label="Add user"
           >
@@ -165,6 +177,7 @@
                   </router-link>
                   <div class="border-t border-muted my-1"></div>
                   <button
+                    @click="openAddMembersModal"
                     class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
                   >
                     <i class="pi pi-user-plus text-secondary"></i>
@@ -370,6 +383,7 @@ import { useDeleteChatMutation } from '../../../../lib/apis/chat/delete-chat.api
 import { useCreateMeetingMutation } from '../../../../lib/apis/meeting/create-meeting.api'
 import { useCreateInviteMutation } from '../../../../lib/apis/group-invite/create-invite.api'
 import { useLeaveGroupMutation } from '../../../../lib/apis/group/leave-group.api'
+import { useAddMemberMutation } from '../../../../lib/apis/group/add-member.api'
 import { useUsers } from '../../../../lib/apis/user/list-users.api'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
@@ -378,6 +392,7 @@ import DeleteChatModal from './DeleteChatModal.vue'
 import LeaveGroupModal from './LeaveGroupModal.vue'
 import ChatMeetingModal from './ChatMeetingModal.vue'
 import ChatInviteModal from './ChatInviteModal.vue'
+import AddMembersModal from './AddMembersModal.vue'
 import { useRouter } from 'vue-router'
 
 interface Props {
@@ -388,6 +403,7 @@ const props = defineProps<Props>()
 const emit = defineEmits<{
   (e: 'add-user'): void
   (e: 'chat-deleted'): void
+  (e: 'members-added'): void
 }>()
 const router = useRouter()
 const themeStore = useThemeStore()
@@ -415,6 +431,10 @@ const isCreatingMeeting = ref(false)
 // Invite modal state
 const isInviteModalOpen = ref(false)
 const isCreatingInvite = ref(false)
+
+// Add Members modal state
+const isAddMembersModalOpen = ref(false)
+const isAddingMembers = ref(false)
 
 // Toast state
 const toast = reactive({
@@ -476,6 +496,9 @@ const createMeetingMutation = useCreateMeetingMutation()
 
 // Create invite mutation
 const createInviteMutation = useCreateInviteMutation()
+
+// Add member mutation
+const addMemberMutation = useAddMemberMutation()
 
 // Handle delete chat confirmation
 const confirmDeleteChat = async () => {
@@ -566,6 +589,31 @@ const openMeetingModal = () => {
 const openInviteModal = () => {
   showOptionsMenu.value = false
   isInviteModalOpen.value = true
+}
+
+// Open add members modal
+const openAddMembersModal = () => {
+  showOptionsMenu.value = false
+  isAddMembersModalOpen.value = true
+}
+
+// Handle add members
+const handleAddMembers = async (data: { groupId: string; userIds: string[] }) => {
+  isAddingMembers.value = true
+  try {
+    await addMemberMutation.mutateAsync({
+      groupId: data.groupId,
+      users: data.userIds
+    })
+    showToast('Member(s) added successfully', 'success')
+    isAddMembersModalOpen.value = false
+    emit('members-added')
+  } catch (error) {
+    console.error('Failed to add members:', error)
+    showToast('Failed to add member(s)', 'error')
+  } finally {
+    isAddingMembers.value = false
+  }
 }
 
 // Navigate to user profile for direct chats
