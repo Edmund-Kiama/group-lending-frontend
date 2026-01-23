@@ -46,7 +46,7 @@
         <div
       v-for="(item, index) in menuItems"
       :key="index"
-      class="flex items-center text-sm justify-start gap-3 px-4 py-2 hover:bg-primary/10 cursor-pointer transition-colors"
+      class="flex items-center text-sm justify-start gap-3 px-4 py-2 hover:bg-primary/10 cursor-pointer transition-colors duration250"
       @click="item.action"
     >
       <i :class="['pi', item.icon,item.textColor, 'transition-colors', 'duration-300']"></i>

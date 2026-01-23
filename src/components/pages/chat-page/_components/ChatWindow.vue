@@ -52,11 +52,12 @@
         </div>
         <div class="flex items-center gap-2">
           <button
-            @click="toggleMembersSidebar"
+            v-if="chat?.type === 'group' && currentUser?.role === 'admin'"
+            @click="$emit('add-user')"
             class="p-2 rounded-full hover:bg-secondary-100 transition-colors"
-            aria-label="Toggle members"
+            aria-label="Add user"
           >
-          <i class="pi pi-users text-secondary text-xl"></i>
+            <i class="pi pi-user-plus text-secondary text-xl"></i>
           </button>
           <div class="relative">
             <button
@@ -64,7 +65,7 @@
               class="p-2 rounded-full hover:bg-secondary-100 transition-colors"
               aria-label="More options"
             >
-            <i class="pi pi-ellipsis-h text-secondary text-xl"></i>
+            <i class="pi pi-ellipsis-v text-secondary text-lg"></i>
             </button>
             
             <!-- Options Dropdown Menu -->
@@ -78,11 +79,11 @@
             >
               <div
                 v-if="showOptionsMenu"
-                class="absolute right-0 mt-2 w-56 bg-surface rounded-lg shadow-lg border border-muted py-1 z-50"
+                class="absolute right-0 mt-2 w-56 bg-popover rounded-lg shadow-lg border border-muted py-1 z-50"
               >
                 <router-link
                   :to="`/group/${chatGroupId}`"
-                  class="flex items-center gap-3 px-4 py-2 text-primary hover:bg-muted transition-colors"
+                  class="flex items-center gap-3 px-4 py-2 text-primary  hover:bg-primary/10 cursor-pointer transition-colors duration250"
                   @click="showOptionsMenu = false"
                 >
                   <i class="pi pi-info-circle text-secondary"></i>
@@ -90,26 +91,26 @@
                 </router-link>
                 <div class="border-t border-muted my-1"></div>
                 <button
-                  class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-muted transition-colors text-left"
+                  class="flex items-center gap-3 w-full px-4 py-2 text-primary  hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
                 >
-                  <i class="pi pi-users text-secondary"></i>
-                  <span>Group Members</span>
+                  <i class="pi pi-user-plus text-secondary"></i>
+                  <span>Add Members</span>
                 </button>
                 <button
-                  class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-muted transition-colors text-left"
+                  class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
                 >
                   <i class="pi pi-calendar text-secondary"></i>
                   <span>Schedule Meeting</span>
                 </button>
                 <button
-                  class="flex items-center gap-3 w-full px-4 py-2 text-primary hover:bg-muted transition-colors text-left"
+                  class="flex items-center gap-3 w-full px-4 py-2 text-primary  hover:bg-primary/10 cursor-pointer transition-colors duration250 text-left"
                 >
                   <i class="pi pi-envelope text-secondary"></i>
                   <span>Invite Members</span>
                 </button>
                 <div class="border-t border-muted my-1"></div>
                 <button
-                  class="flex items-center gap-3 w-full px-4 py-2 text-orange-600 hover:bg-orange-50 transition-colors text-left"
+                  class="flex items-center gap-3 w-full px-4 py-2 text-orange-600  hover:bg-orange-500 hover:text-white cursor-pointer transition-colors duration250 text-left"
                 >
                   <i class="pi pi-sign-out"></i>
                   <span>Leave Group</span>
@@ -288,6 +289,7 @@ import type { UIChat, MessageWithDetails } from '../../../../lib/typings/index.t
 import { useMessages } from '../../../../lib/apis/message/list-messages.api'
 import { useSendMessage } from '../../../../lib/apis/message/send-message.api'
 import { useThemeStore } from '@/stores/theme.store'
+import { useAuthStore } from '@/stores/auth.store'
 import { getInitials } from '@/helper'
 
 interface Props {
@@ -295,7 +297,12 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const emit = defineEmits<{
+  (e: 'add-user'): void
+}>()
 const themeStore = useThemeStore()
+const authStore = useAuthStore()
+const currentUser = authStore.getUser()
 
 const messageInput = ref('')
 const messagesContainer = ref<HTMLElement | null>(null)
@@ -312,6 +319,8 @@ const chatGroupId = computed(() => {
 
 // Computed property for chat ID with null safety
 const chatIdValue = computed(() => props.chat?._id)
+
+
 
 // Watch for chat changes and update conversationId
 watch(

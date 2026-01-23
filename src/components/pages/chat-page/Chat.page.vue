@@ -40,7 +40,7 @@
 
         <!-- Chat Window -->
         <div class="flex-1 h-full" :class="{ 'hidden md:flex': !selectedChat }">
-          <ChatWindow :chat="selectedChat" />
+          <ChatWindow :chat="selectedChat" @add-user="handleAddUser" />
         </div>
 
         <!-- Mobile Back Button -->
@@ -113,6 +113,11 @@ const handleUserSelected = async (user: User) => {
   } catch (error) {
     console.error('Failed to create chat:', error)
   }
+}
+
+const handleAddUser = () => {
+  // TODO: Implement add user modal or navigation
+  console.log('Add user to chat:', selectedChat.value?._id)
 }
 </script>
 
