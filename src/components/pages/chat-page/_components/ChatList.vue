@@ -5,11 +5,20 @@
       class="flex items-center justify-between p-4"
     >
       <div class="flex items-center gap-3">
-        <img
-          :src="currentUser.avatar"
-          :alt="currentUser.name"
-          class="w-10 h-10 rounded-full object-cover"
-        />
+        <div class="w-10 h-10 rounded-full overflow-hidden">
+          <img
+            v-if="currentUser.avatar"
+            :src="currentUser.avatar"
+            :alt="currentUser.name"
+            class="w-10 h-10 rounded-full object-cover"
+          />
+          <div
+            v-else
+            class="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center text-accent font-medium text-sm"
+          >
+            {{ getInitials(currentUser.name) }}
+          </div>
+        </div>
         <div>
           <h2 class="font-semibold text-primary">{{ currentUser.name }}</h2>
           <p class="text-xs text-greenbutton flex items-center gap-1">
@@ -44,7 +53,7 @@
     </div>
 
     <!-- Search Bar -->
-    <div class="py-3 ">
+    <div class="py-3">
       <div class="relative text-primary">
           <i
           class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-400"
@@ -60,8 +69,26 @@
       </div>
     </div>
 
+    <!-- Filter Tabs -->
+    <div class="px-4 pb-3 flex gap-2 border-b border-secondary/10">
+      <button
+        v-for="filter in filters"
+        :key="filter.value"
+        @click="activeFilter = filter.value"
+        :class="[
+          'px-3 py-1.5 text-xs font-medium rounded-full transition-colors border',
+          activeFilter === filter.value
+            ? 'border-accent text-accent'
+            : 'border-muted text-secondary hover:bg-accent hover:text-white',
+        ]"
+      >
+        {{ filter.label }}
+      </button>
+    </div>
+
     <!-- Chat List -->
     <div class="flex-1 overflow-y-auto">
+
       <div v-if="isLoading" class="flex items-center justify-center py-8">
         <div class="animate-spin rounded-full h-8 w-8"></div>
       </div>
@@ -90,7 +117,18 @@
         >
           <!-- Avatar -->
           <div class="relative shrink-0">
-            <img :src="chat.avatar" :alt="chat.name" class="w-12 h-12 rounded-full object-cover" />
+            <div
+              v-if="chat.avatar"
+              class="w-12 h-12 rounded-full overflow-hidden"
+            >
+              <img :src="chat.avatar" :alt="chat.name" class="w-12 h-12 rounded-full object-cover" />
+            </div>
+            <div
+              v-else
+              class="w-12 h-12 rounded-full bg-accent/20 flex items-center justify-center text-accent font-medium text-sm"
+            >
+              {{ getInitials(chat.name) }}
+            </div>
             <span
               v-if="chat.type === 'group'"
               class="absolute -bottom-1 -right-1 w-5 h-5 bg-accent rounded-full flex items-center justify-center"
@@ -142,11 +180,12 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
-import type { Chat, CurrentUser } from '../../../../lib/typings/index.typings'
-import { currentUser as currentUserData, mockAPI } from '../../../../lib/mockData'
+import type { UIChat, CurrentUser } from '../../../../lib/typings/index.typings'
+import { currentUser as currentUserData } from '../../../../lib/mockData'
+import { useChats } from '../../../../lib/apis/chat/list-chats.api'
 
 interface Props {
-  selectedChat?: Chat | null
+  selectedChat?: UIChat | null
 }
 
 const props = defineProps<Props>()
@@ -155,35 +194,47 @@ const authStore = useAuthStore()
 const themeStore = useThemeStore()
 
 const emit = defineEmits<{
-  'select-chat': [chat: Chat]
+  'select-chat': [chat: UIChat]
 }>()
 
 const currentUser = ref<CurrentUser>(currentUserData)
-const chats = ref<Chat[]>([])
 const searchQuery = ref('')
-const isLoading = ref(true)
 const isShowOptions = ref(false)
+const activeFilter = ref<'all' | 'group' | 'direct'>('all')
 
-const filteredChats = computed(() => {
-  if (!searchQuery.value.trim())  return chats.value
-  const query = searchQuery.value.toLowerCase()
-  return chats.value.filter(
-    (chat) =>
-      chat.name.toLowerCase().includes(query) ||
-      chat.lastMessageContent?.toLowerCase().includes(query),
-  )
+const filters = [
+  { label: 'All', value: 'all' as const },
+  { label: 'Group', value: 'group' as const },
+  { label: 'Direct', value: 'direct' as const },
+]
+
+// Use Vue Query for fetching chats
+const { data: chatsData, isLoading, error } = useChats()
+
+const chats = computed<UIChat[]>(() => {
+  return chatsData.value || []
 })
 
-const loadChats = async () => {
-  try {
-    isLoading.value = true
-    chats.value = await mockAPI.getChats()
-  } catch (error) {
-    console.error('Failed to load chats:', error)
-  } finally {
-    isLoading.value = false
+const filteredChats = computed(() => {
+  let result = chats.value
+
+  // Apply filter
+  if (activeFilter.value !== 'all') {
+    result = result.filter((chat) => chat.type === activeFilter.value)
   }
-}
+
+  // Apply search
+  if (searchQuery.value.trim()) {
+    const query = searchQuery.value.toLowerCase()
+    result = result.filter(
+      (chat) =>
+        chat.name?.toLowerCase().includes(query) ||
+        chat.lastMessageContent?.toLowerCase().includes(query),
+    )
+  }
+
+  return result
+})
 
 
 const toggleShowOptions = (e: Event) => {
@@ -200,41 +251,45 @@ function logout() {
   router.push('/login')
 }
 
-
-const menuItems = computed(() =>[
-{
+const menuItems = computed(() => [
+  {
     label: 'Profile',
     icon: 'pi-user',
     action: () => router.push('/profile'),
-    textColor: ''
+    textColor: '',
   },
   {
     label: themeStore.isDark ? 'Light Mode' : 'Dark Mode',
     icon: themeStore.isDark ? 'pi-sun' : 'pi-moon',
     action: themeStore.toggleTheme,
-    textColor: 'text-primary'
+    textColor: 'text-primary',
   },
   {
     label: 'Settings',
     icon: 'pi-cog',
     action: () => router.push('/settings'),
-    textColor: ''
+    textColor: '',
   },
   {
     label: 'Log Out',
     icon: 'pi-sign-out',
     action: logout,
-    textColor: themeStore.isDark ? 'text-destructive' : 'text-destructive'
-  }
+    textColor: themeStore.isDark ? 'text-destructive' : 'text-destructive',
+  },
 ])
-
-
 
 onMounted(() => {
   window.addEventListener('click', closeMenu)
-  loadChats()
 })
 
-
+// Helper function to get initials from a name
+const getInitials = (name: string): string => {
+  if (!name) return '??'
+  const parts = name.trim().split(' ')
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase()
+  }
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
 </script>
 

@@ -1,7 +1,16 @@
 // Mock Data Service - simulating backend API responses
 // Uses types from backend models via frontend typings
 
-import type { User, Group, Chat, Message, ChatMember, CurrentUser } from './typings/index.typings'
+import type {
+  User,
+  Group,
+  UIChat,
+  Message,
+  MessageWithDetails,
+  ChatMember,
+  CurrentUser,
+  ChatParticipant,
+} from './typings/index.typings'
 
 // Mock Current User (matches CurrentUser interface)
 export const currentUser: CurrentUser = {
@@ -10,7 +19,7 @@ export const currentUser: CurrentUser = {
   avatar: 'https://ui-avatars.com/api/?name=John+Doe&background=random',
   email: 'john@example.com',
   status: 'online',
-  role: "member"
+  role: 'member',
 }
 
 // Mock Users (matching User model)
@@ -311,8 +320,8 @@ const generateMessages = (groupId: string): Message[] => {
   return messages
 }
 
-// Mock Chats (derived from groups)
-export const mockChats: Chat[] = [
+// Mock Chats (derived from groups and direct chats)
+export const mockChats: UIChat[] = [
   {
     _id: 'chat_1',
     groupId: mockGroups[0]!,

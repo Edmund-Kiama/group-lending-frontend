@@ -9,7 +9,23 @@
       <!-- Header with Theme Toggle -->
       <div class="flex items-center justify-between px-4 pb-3 border-b border-secondary/20 bg-surface">
         <div class="flex items-center gap-3">
-          <h1 class="text-xl font-bold text-primary">Group Lending</h1>
+          <div class="w-10 h-10 rounded-full overflow-hidden">
+            <img
+              v-if="currentUser.avatar"
+              :src="currentUser.avatar"
+              :alt="currentUser.name"
+              class="w-10 h-10 rounded-full object-cover"
+            />
+            <div
+              v-else
+              class="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center text-accent font-medium text-sm"
+            >
+              {{ getInitials(currentUser.name) }}
+            </div>
+          </div>
+          <div>
+            <h2 class="text-xl font-bold text-primary">Group Lending</h2>
+          </div>
         </div>
       </div>
 
@@ -49,18 +65,36 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import type { Chat } from '../../../lib/typings/index.typings'
+import { ref, computed } from 'vue'
+import type { UIChat } from '../../../lib/typings/index.typings'
 import ChatList from './_components/ChatList.vue'
 import ChatWindow from './_components/ChatWindow.vue'
 import { useThemeStore } from '@/stores/theme.store'
+import { useAuthStore } from '@/stores/auth.store'
 
 const themeStore = useThemeStore()
+const authStore = useAuthStore()
 
-const selectedChat = ref<Chat | null>(null)
+const selectedChat = ref<UIChat | null>(null)
 const isMembersSidebarOpen = ref(false)
 
-const handleSelectChat = (chat: Chat) => {
+// Get current user from auth store
+const currentUser = computed(() => ({
+  name: authStore.user?.name || 'User',
+  avatar: authStore.user?.avatar || null,
+}))
+
+// Helper function to get initials from a name
+const getInitials = (name: string): string => {
+  if (!name) return '??'
+  const parts = name.trim().split(' ')
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase()
+  }
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
+
+const handleSelectChat = (chat: UIChat) => {
   selectedChat.value = chat
   isMembersSidebarOpen.value = false
 }

@@ -256,25 +256,25 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import type { Chat, Message } from '../../../../lib/typings/index.typings'
+import type { UIChat, MessageWithDetails } from '../../../../lib/typings/index.typings'
 import { mockAPI } from '../../../../lib/mockData'
 import { useThemeStore } from '@/stores/theme.store'
 
 interface Props {
-  chat: Chat | null
+  chat: UIChat | null
 }
 
 const props = defineProps<Props>()
 const themeStore = useThemeStore()
 
 const messageInput = ref('')
-const messages = ref<Message[]>([])
+const messages = ref<MessageWithDetails[]>([])
 const messagesContainer = ref<HTMLElement | null>(null)
 const isTyping = ref(false)
 const showOptionsMenu = ref(false)
 
 const groupedMessages = computed(() => {
-  const groups: Record<string, Message[]> = {}
+  const groups: Record<string, MessageWithDetails[]> = {}
 
   messages.value.forEach((message) => {
     const date = formatDateHeader(new Date(message.createdAt as string))
