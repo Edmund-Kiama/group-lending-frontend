@@ -25,7 +25,7 @@
       >
         <div class="flex items-center gap-3">
           <router-link
-            :to="`/group/${typeof chat.groupId === 'object' ? chat.groupId._id : chat.groupId}`"
+            :to="`/group/${chatGroupId}`"
             class="flex items-center gap-3 group"
           >
           <div class="w-10 h-10 rounded-full overflow-hidden">
@@ -44,7 +44,7 @@
           </div>  
           <div>
               <h3 class="font-medium text-primary group-hover:underline decoration-2 underline-offset-2">{{ chat.name }}</h3>
-              <p class="text-xs text-secondary">
+              <p v-if="chat.type === 'group'" class="text-xs text-secondary">
                 {{ chat.members?.length || 0 }} members
               </p>
             </div>
@@ -81,7 +81,7 @@
                 class="absolute right-0 mt-2 w-56 bg-surface rounded-lg shadow-lg border border-muted py-1 z-50"
               >
                 <router-link
-                  :to="`/group/${typeof chat.groupId === 'object' ? chat.groupId._id : chat.groupId}`"
+                  :to="`/group/${chatGroupId}`"
                   class="flex items-center gap-3 px-4 py-2 text-primary hover:bg-muted transition-colors"
                   @click="showOptionsMenu = false"
                 >
@@ -304,12 +304,28 @@ const showOptionsMenu = ref(false)
 const optimisticMessages = ref<MessageWithDetails[]>([])
 const currentConversationId = ref<string | undefined>(undefined)
 
+// Computed property for group ID with null safety
+const chatGroupId = computed(() => {
+  if (!props.chat?.groupId) return ''
+  return typeof props.chat.groupId === 'object' ? props.chat.groupId._id : props.chat.groupId
+})
+
+// Computed property for chat ID with null safety
+const chatIdValue = computed(() => props.chat?._id)
+
 // Watch for chat changes and update conversationId
 watch(
-  () => props.chat?._id,
-  (newId) => {
-    console.log('[ChatWindow] Chat changed:', newId)
+  chatIdValue,
+  (newId, oldId) => {
+    console.log('[ChatWindow] Chat changed:', { oldId, newId })
     currentConversationId.value = newId
+    
+    // Clear optimistic messages and input when switching chats
+    if (newId !== oldId) {
+      optimisticMessages.value = []
+      messageInput.value = ''
+      console.log('[ChatWindow] Cleared optimistic messages and input')
+    }
   },
   { immediate: true }
 )

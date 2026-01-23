@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/vue-query'
-import { computed, type Ref } from 'vue'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { computed, type Ref, watch } from 'vue'
 import { http } from '../http'
 import type { GetMessagesResponse, MessageWithDetails } from '@/lib/typings/index.typings'
 
@@ -20,6 +20,21 @@ const fetchMessages = async (conversationId: string): Promise<MessageWithDetails
 }
 
 export const useMessages = (conversationIdRef: Ref<string | undefined>) => {
+  const queryClient = useQueryClient()
+
+  // Force refetch when conversationId changes
+  watch(
+    () => conversationIdRef.value,
+    (newId, oldId) => {
+      if (newId && newId !== oldId) {
+        console.log('[Messages] Forcing refetch for conversation:', newId)
+        // Cancel any pending query and force refetch
+        queryClient.cancelQueries({ queryKey: ['messages'] })
+        queryClient.invalidateQueries({ queryKey: ['messages', newId] })
+      }
+    },
+  )
+
   return useQuery<MessageWithDetails[], Error>({
     queryKey: () => ['messages', conversationIdRef.value] as const,
     queryFn: () => fetchMessages(conversationIdRef.value!),
