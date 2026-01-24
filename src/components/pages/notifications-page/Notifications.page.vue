@@ -104,16 +104,17 @@
 <script setup lang="ts">
 import { ref, computed, reactive, watch, onMounted } from 'vue'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
-import { 
-  useUserNotifications, 
-  markAllAsRead as markAllAsReadApi, 
-  toggleNotificationReadStatus, 
+import {
+  useUserNotifications,
+  markAllAsRead as markAllAsReadApi,
+  toggleNotificationReadStatus,
   deleteNotification as deleteNotificationApi,
   deleteMultipleNotifications,
   toggleMultipleNotificationsReadStatus
 } from '../../../lib/apis/notification/get-user-notifications.api'
 import type { Notification } from '../../../lib/typings/index.typings'
 import type { NotificationFilters as NotificationFiltersTypes } from '../../../lib/apis/notification/get-user-notifications.api'
+import { debounce } from '../../../helper'
 
 // Import components
 import NotificationHeader from './_components/NotificationHeader.vue'
@@ -125,9 +126,20 @@ const queryClient = useQueryClient()
 
 // State
 const searchQuery = ref('')
+const debouncedSearchQuery = ref('')
 const activeFilter = ref('all')
 const currentPage = ref(1)
 const notificationsPerPage = 20
+
+// Debounce the search query (500ms delay after user stops typing)
+const updateDebouncedSearch = debounce((value: string) => {
+  debouncedSearchQuery.value = value
+}, 500)
+
+// Watch for search query changes and update debounced version
+watch(searchQuery, (newValue) => {
+  updateDebouncedSearch(newValue)
+})
 
 // Selection state
 const selectedIds = ref<Set<string>>(new Set())
@@ -146,8 +158,8 @@ function getCurrentFilters(): NotificationFiltersTypes {
     limit: notificationsPerPage
   }
 
-  if (searchQuery.value) {
-    f.search = searchQuery.value
+  if (debouncedSearchQuery.value) {
+    f.search = debouncedSearchQuery.value
   }
 
   switch (activeFilter.value) {
@@ -226,9 +238,9 @@ const unreadCount = computed(() => {
 const filteredNotifications = computed(() => {
   let result = [...notifications.value]
 
-  if (searchQuery.value) {
-    const query = searchQuery.value.toLowerCase()
-    result = result.filter(n => 
+  if (debouncedSearchQuery.value) {
+    const query = debouncedSearchQuery.value.toLowerCase()
+    result = result.filter(n =>
       n.message.toLowerCase().indexOf(query) >= 0 ||
       n.type.toLowerCase().indexOf(query) >= 0
     )
@@ -402,7 +414,7 @@ const showToast = (message: string, type: 'success' | 'error' = 'success') => {
 }
 
 // Watch for filter changes to refetch
-watch([activeFilter, searchQuery], () => {
+watch([activeFilter, debouncedSearchQuery], () => {
   currentPage.value = 1
   refetch()
   clearSelection()

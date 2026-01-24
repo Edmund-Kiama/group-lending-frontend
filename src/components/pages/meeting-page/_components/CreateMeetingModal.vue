@@ -155,9 +155,24 @@
               </button>
             </div>
 
+            <!-- Member Selection Loading -->
+            <div 
+              v-if="!form.inviteAll && form.groupId && isLoadingMembers"
+              class="mt-3 p-4 bg-background rounded-xl border border-secondary/20 text-center"
+            >
+              <i class="pi pi-spin pi-spinner text-accent"></i>
+              <span class="text-sm text-secondary ml-2">Loading members...</span>
+            </div>
+
             <!-- Member Selection -->
             <div 
-              v-if="!form.inviteAll && availableMembers.length > 0"
+              v-else-if="!form.inviteAll && !form.groupId"
+              class="mt-3 p-3 bg-background rounded-xl border border-secondary/20 text-center"
+            >
+              <span class="text-sm text-secondary">Please select a group first</span>
+            </div>
+            <div 
+              v-else-if="!form.inviteAll && availableMembers.length > 0"
               class="mt-3 p-3 bg-background rounded-xl border border-secondary/20 max-h-40 overflow-y-auto"
             >
               <div class="space-y-2">
@@ -172,14 +187,31 @@
                     v-model="form.selectedMembers"
                     class="w-4 h-4 rounded border-secondary/30 text-accent focus:ring-accent/50"
                   />
-                  <img 
-                    :src="member.avatar" 
-                    :alt="member.name"
-                    class="w-8 h-8 rounded-full object-cover"
-                  />
+                  <div 
+                    v-if="member.avatar" 
+                    class="w-8 h-8 rounded-full overflow-hidden"
+                  >
+                    <img 
+                      :src="member.avatar" 
+                      :alt="member.name"
+                      class="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div 
+                    v-else
+                    class="w-8 h-8 rounded-full bg-accent/20 flex items-center justify-center text-accent text-sm font-medium"
+                  >
+                    {{ getInitials(member.name) }}
+                  </div>
                   <span class="text-sm text-primary">{{ member.name }}</span>
                 </label>
               </div>
+            </div>
+            <div 
+              v-else-if="!form.inviteAll && availableMembers.length === 0 && !isLoadingMembers"
+              class="mt-3 p-3 bg-background rounded-xl border border-secondary/20 text-center"
+            >
+              <span class="text-sm text-secondary">No members available</span>
             </div>
           </div>
 
@@ -224,17 +256,19 @@
 
 <script setup lang="ts">
 import { ref, computed, reactive, watch } from 'vue'
-import type { Group, User, MeetingTime } from '../../../../lib/typings/index.typings'
+import { useQuery } from '@tanstack/vue-query'
+import { fetchGroupUsers } from '../../../../lib/apis/group/get-group-users.api'
+import type { Group, User, MeetingTime, GroupMemberWithUser } from '../../../../lib/typings/index.typings'
+import { useAuthStore } from '../../../../stores/auth.store'
+import { getInitials } from '@/helper'
 
 interface Props {
   isOpen: boolean
   groups: Group[]
-  availableUsers?: User[]
   loading?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  availableUsers: () => [],
   loading: false
 })
 
@@ -251,6 +285,11 @@ interface CreateMeetingData {
   notes?: string
 }
 
+// Auth store for current user
+const authStore = useAuthStore()
+const currentUser = authStore.getUser()
+const currentUserId = currentUser._id
+
 // Form state
 const form = reactive({
   groupId: '',
@@ -262,6 +301,39 @@ const form = reactive({
   selectedMembers: [] as string[],
   notes: ''
 })
+
+// Group members state
+const groupMembers = ref<GroupMemberWithUser[]>([])
+const isLoadingMembers = ref(false)
+
+// Watch for group selection changes
+watch(() => form.groupId, async (newGroupId) => {
+  if (newGroupId) {
+    await loadGroupMembers(newGroupId)
+  } else {
+    groupMembers.value = []
+  }
+})
+
+// Load group members when group is selected
+const loadGroupMembers = async (groupId: string) => {
+  isLoadingMembers.value = true
+  try {
+    const response = await fetchGroupUsers(groupId)
+    // Transform User[] to GroupMemberWithUser[] since API returns flat User objects
+    groupMembers.value = (response as any[]).map((user, index) => ({
+      _id: `temp-${index}`,
+      user: user,
+      role: 'member',
+      joinedAt: new Date().toISOString()
+    })) || []
+  } catch (error) {
+    console.error('Failed to fetch group members:', error)
+    groupMembers.value = []
+  } finally {
+    isLoadingMembers.value = false
+  }
+}
 
 // Computed
 const minDate = computed(() => {
@@ -278,7 +350,20 @@ const durations = [
 ]
 
 const availableMembers = computed(() => {
-  return props.availableUsers.filter(user => user._id !== 'user_current')
+  // Filter out current user from members
+  return groupMembers.value
+    .filter((member: GroupMemberWithUser) => {
+      const userId = typeof member.user === 'object' ? member.user._id : member.user
+      return userId !== currentUserId
+    })
+    .map((member: GroupMemberWithUser) => {
+      const user = typeof member.user === 'object' ? member.user : member.user
+      return {
+        _id: user._id,
+        name: user.name,
+        avatar: user.avatar 
+      } as User
+    })
 })
 
 const isFormValid = computed(() => {
@@ -332,6 +417,7 @@ const resetForm = () => {
   form.inviteAll = true
   form.selectedMembers = []
   form.notes = ''
+  groupMembers.value = []
 }
 
 // Watch for modal open/close

@@ -26,7 +26,7 @@
     <template v-if="loading">
       <i class="pi pi-spin pi-spinner text-[10px]"></i>
     </template>
-    <template v-else-if="tab.count > 0">
+    <template v-else>
       {{ tab.count }}
     </template>
   </span>

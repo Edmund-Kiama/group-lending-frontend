@@ -38,6 +38,7 @@
           v-model:active-filter="activeFilter"
           v-model:search-query="searchQuery"
           v-model:view="view"
+            :loading="isLoading"
           :show-create-button="true"
           :show-view-toggle="true"
           search-placeholder="Search by location or group..."
@@ -183,7 +184,6 @@
     <CreateMeetingModal
       :is-open="isCreateModalOpen"
       :groups="availableGroups"
-      :available-users="availableUsers"
       :loading="creatingMeeting"
       @close="closeCreateModal"
       @submit="handleCreateMeeting"
@@ -228,9 +228,11 @@
 import { ref, computed, reactive, watch } from 'vue'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import { useUserMeetings, deleteMeeting, deleteMultipleMeetings } from '../../../lib/apis/meeting/list-user-meetings.api'
-import { meetingMockAPI } from '../../../lib/mockData'
+import { useCreateMeetingMutation } from '../../../lib/apis/meeting/create-meeting.api'
+import { useUserGroups } from '../../../lib/apis/group/list-user-groups.api'
 import type { MeetingWithDetails, Group, User, MeetingTime, ObjectId } from '../../../lib/typings/index.typings'
 import { useAuthStore } from '../../../stores/auth.store'
+import { debounce } from '../../../helper'
 import MeetingFilters from './_components/MeetingFilters.vue'
 import MeetingCard from './_components/MeetingCard.vue'
 import CreateMeetingModal from './_components/CreateMeetingModal.vue'
@@ -247,10 +249,21 @@ const currentUserId = currentUser._id
 
 // State
 const searchQuery = ref('')
+const debouncedSearchQuery = ref('')
 const activeFilter = ref('all')
 const view = ref<'list' | 'grid'>('grid')
 const currentPage = ref(1)
 const meetingsPerPage = 20
+
+// Debounce the search query (500ms delay after user stops typing)
+const updateDebouncedSearch = debounce((value: string) => {
+  debouncedSearchQuery.value = value
+}, 500)
+
+// Watch for search query changes and update debounced version
+watch(searchQuery, (newValue) => {
+  updateDebouncedSearch(newValue)
+})
 
 // Modal states
 const isCreateModalOpen = ref(false)
@@ -282,14 +295,23 @@ const deleteConfirmationMessage = computed(() => {
 
 // Mock data for groups and users (for create modal)
 const availableGroups = ref<Group[]>([])
-const availableUsers = ref<User[]>([])
+
+// Fetch user's groups for create modal
+const { data: groupsData } = useUserGroups(currentUserId)
+
+watch(groupsData, (newGroups) => {
+  if (newGroups) {
+    // Transform UserGroupMembership[] to Group[] by extracting the nested group property
+    availableGroups.value = newGroups.map(membership => membership.group)
+  }
+})
 
 // Get current filter params
 function getCurrentFilters() {
   const filters: { status?: string; search?: string; page?: number; limit?: number } = {}
 
-  if (searchQuery.value) {
-    filters.search = searchQuery.value
+  if (debouncedSearchQuery.value) {
+    filters.search = debouncedSearchQuery.value
   }
 
   if (activeFilter.value !== 'all') {
@@ -361,9 +383,9 @@ const filteredMeetings = computed(() => {
   let result = [...meetingsData.value]
 
   // Apply search filter
-  if (searchQuery.value) {
-    const query = searchQuery.value.toLowerCase()
-    result = result.filter((m: MeetingWithDetails) => 
+  if (debouncedSearchQuery.value) {
+    const query = debouncedSearchQuery.value.toLowerCase()
+    result = result.filter((m: MeetingWithDetails) =>
       m.location.toLowerCase().includes(query) ||
       (m.groupId as any)?.name?.toLowerCase().includes(query)
     )
@@ -406,34 +428,32 @@ const filteredMeetings = computed(() => {
   return result
 })
 
-// Create meeting mutation
-const createMeetingMutation = useMutation({
-  mutationFn: (data: { 
-    groupId: string
-    location: string
-    time: MeetingTime
-    invited?: string[]
-    notes?: string
-  }) => {
-    return meetingMockAPI.createMeeting({
-      groupId: data.groupId,
-      location: data.location,
-      time: data.time,
-      invited: data.invited
-    })
-  },
-  onSuccess: () => {
-    queryClient.invalidateQueries({ queryKey: ['meetings'] })
-    closeCreateModal()
-    showToast('Meeting created successfully!', 'success')
-  },
-  onError: () => {
-    showToast('Failed to create meeting', 'error')
-  },
-  onSettled: () => {
-    creatingMeeting.value = false
-  }
-})
+// Create meeting mutation using real API
+const createMeetingMutation = useCreateMeetingMutation()
+
+// Wrap the mutation to handle loading state and toast
+const handleCreateMeetingMutation = (data: { 
+  groupId: string
+  location: string
+  time: MeetingTime
+  invited?: string[]
+  notes?: string
+}) => {
+  creatingMeeting.value = true
+  createMeetingMutation.mutate(data, {
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['meetings'] })
+      closeCreateModal()
+      showToast('Meeting created successfully!', 'success')
+    },
+    onError: (error: any) => {
+      showToast(error?.response?.data?.message || 'Failed to create meeting', 'error')
+    },
+    onSettled: () => {
+      creatingMeeting.value = false
+    }
+  })
+}
 
 // Respond to meeting mutation
 const respondToMeetingMutation = useMutation({
@@ -529,15 +549,14 @@ const closeCreateModal = () => {
   isCreateModalOpen.value = false
 }
 
-const handleCreateMeeting = async (data: { 
+const handleCreateMeeting = (data: { 
   groupId: string
   location: string
   time: MeetingTime
   invited?: string[]
   notes?: string
 }) => {
-  creatingMeeting.value = true
-  createMeetingMutation.mutate(data)
+  handleCreateMeetingMutation(data)
 }
 
 const openMeetingDetail = (meeting: MeetingWithDetails) => {
@@ -579,6 +598,7 @@ const handleConfirmDelete = () => {
 
 const clearFilters = () => {
   searchQuery.value = ''
+  debouncedSearchQuery.value = ''
   activeFilter.value = 'all'
   currentPage.value = 1
 }
@@ -606,7 +626,7 @@ const showToast = (message: string, type: 'success' | 'error' = 'success') => {
 }
 
 // Watch for filter changes to refetch and clear selection
-watch([activeFilter, searchQuery], () => {
+watch([activeFilter, debouncedSearchQuery], () => {
   currentPage.value = 1
   refetch()
   clearSelection()
