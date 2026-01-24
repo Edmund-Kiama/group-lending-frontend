@@ -113,7 +113,7 @@
           <!-- Positions Tab -->
           <div v-if="activeTab === 'positions'">
             <!-- Add Position Button (for election creator) -->
-            <div v-if="election?.isCreator && !election.isEnded" class="mb-4">
+            <div v-if="election?.isCreator && election.status !== 'ended'" class="mb-4">
               <button
                 @click="$emit('add-position')"
                 class="px-4 py-2 bg-accent/10 text-accent hover:bg-accent/20 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
@@ -157,7 +157,7 @@
                       <span class="text-sm font-medium text-primary">{{ candidate.totalVotes || 0 }} votes</span>
                       <!-- Vote Button (for active elections) -->
                       <button
-                        v-if="election.isActive && canVoteForPosition(position._id) && !hasVotedForPosition(position._id)"
+                        v-if="election.status === 'active' && canVoteForPosition(position._id) && !hasVotedForPosition(position._id)"
                         @click="$emit('vote', { positionId: position._id, candidates: position.candidates })"
                         class="px-3 py-1.5 bg-accent text-primary rounded-lg text-xs font-medium hover:bg-accent/90 transition-colors"
                       >
@@ -201,12 +201,16 @@
             Close
           </button>
           <button
-            v-if="election?.isCreator && !election.isEnded"
+            v-if="election?.isCreator && election.status !== 'ended'"
             @click="$emit('end-election', election)"
-            class="px-5 py-2.5 bg-red-100 hover:bg-red-200 text-red-700 rounded-xl font-medium transition-colors flex items-center gap-2"
+            :disabled="loading"
+            class="px-5 py-2.5 bg-red-100 hover:bg-red-200 text-red-700 rounded-xl font-medium transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <i class="pi pi-stop-circle"></i>
-            End Election
+            <i v-if="loading" class="pi pi-spin pi-spinner"></i>
+            <template v-else>
+              <i class="pi pi-stop-circle"></i>
+              End Election
+            </template>
           </button>
         </div>
       </div>
@@ -243,48 +247,59 @@ const emit = defineEmits<{
 // State
 const activeTab = ref('positions')
 const votedPositions = ref<Set<string>>(new Set())
-
+console.log(props?.election?.group?.name)
 // Computed
 const groupName = computed(() => {
-  const group = props.election?.groupDetails
+
+  const group = props.election?.group
   return (group as any)?.name || 'Unknown Group'
 })
 
 const creatorName = computed(() => {
-  const creator = props.election?.creatorDetails
+  const creator = props.election?.created_by
   return (creator as any)?.name || 'Unknown'
 })
 
 const creatorAvatar = computed(() => {
-  const creator = props.election?.creatorDetails
+  const creator = props.election?.created_by
   return (creator as any)?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(creatorName.value)}&background=random`
 })
 
 const statusLabel = computed(() => {
   if (!props.election) return ''
-  if (props.election.isActive) return 'Active'
-  if (props.election.isUpcoming) return 'Upcoming'
-  if (props.election.isEnded) return 'Ended'
-  return 'Unknown'
+  const status = props.election.status || 'unknown'
+  switch (status) {
+    case 'active': return 'Active'
+    case 'upcoming': return 'Upcoming'
+    case 'ended': return 'Ended'
+    default: return 'Unknown'
+  }
 })
 
 const statusIcon = computed(() => {
   if (!props.election) return 'pi pi-question'
-  if (props.election.isActive) return 'pi pi-check-circle'
-  if (props.election.isUpcoming) return 'pi pi-clock'
-  if (props.election.isEnded) return 'pi pi-lock'
-  return 'pi pi-question'
+  const status = props.election.status || 'unknown'
+  switch (status) {
+    case 'active': return 'pi pi-check-circle'
+    case 'upcoming': return 'pi pi-clock'
+    case 'ended': return 'pi pi-lock'
+    default: return 'pi pi-question'
+  }
 })
 
 const statusBadgeClass = computed(() => {
   if (!props.election) return ''
-  if (props.election.isActive) {
-    return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+  const status = props.election.status || 'unknown'
+  switch (status) {
+    case 'active':
+      return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+    case 'upcoming':
+      return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
+    case 'ended':
+      return 'bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-400'
+    default:
+      return 'bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-400'
   }
-  if (props.election.isUpcoming) {
-    return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
-  }
-  return 'bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-400'
 })
 
 const formattedDateFrom = computed(() => {
@@ -323,7 +338,7 @@ const close = () => {
 
 const canVoteForPosition = (positionId: string) => {
   // User can vote if election is active
-  return props.election?.isActive
+  return props.election?.status === 'active'
 }
 
 const hasVotedForPosition = (positionId: string) => {

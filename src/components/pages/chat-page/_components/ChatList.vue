@@ -34,10 +34,12 @@
         </div>
       </div>
       <div class="relative inline-block items-center gap-4 text-primary">
-        <i
-          class="pi pi-align-justify cursor-pointer text-primary/50 hover:text-primary duration-300 transition-colors"
-          @click="toggleShowOptions"
+        <button  @click="toggleShowOptions" class=" text-secondary hover:text-accent/50 transition-colors duration-200 cursor-pointer">
+          <i
+          class="pi pi-align-justify  "
+         
         ></i>
+        </button>
 
         <div
           v-if="isShowOptions"

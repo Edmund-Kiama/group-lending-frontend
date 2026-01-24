@@ -119,7 +119,7 @@
             </div>
           </div>  
           <div>
-              <h3 class="font-medium text-primary group-hover:underline decoration-2 underline-offset-2">{{ chat.name }}</h3>
+              <h3 class="font-medium text-primary hover:text-accent/50  transition-colors duration-250  decoration-2">{{ chat.name }}</h3>
               <p v-if="chat.type === 'group'" class="text-xs text-secondary">
                 {{ chat.members?.length || 0 }} members
               </p>
@@ -130,18 +130,18 @@
           <button
             v-if="chat?.type === 'group' && currentUser?.role === 'admin'"
               @click="openAddMembersModal"
-            class="p-2 rounded-full hover:bg-secondary-100 transition-colors"
+            class="p-2 rounded-full text-secondary hover:text-accent/50  transition-colors duration-250  "
             aria-label="Add user"
           >
-            <i class="pi pi-user-plus text-secondary text-xl"></i>
+            <i class="pi pi-user-plus text-xl"></i>
           </button>
           <div class="relative">
             <button
               @click="toggleOptionsMenu"
-              class="p-2 rounded-full hover:bg-secondary-100 transition-colors"
+              class="p-2 rounded-full text-secondary hover:text-accent/50  transition-colors duration-250 "
               aria-label="More options"
             >
-            <i class="pi pi-ellipsis-v text-secondary text-lg"></i>
+            <i class="pi pi-ellipsis-v text-lg"></i>
             </button>
             
             <!-- Options Dropdown Menu -->

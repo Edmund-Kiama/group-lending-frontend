@@ -113,7 +113,7 @@
       :is-open="isDetailModalOpen"
       :election="selectedElection"
       :election-results="electionResults"
-      :loading="loadingDetail"
+      :loading="loadingDetail || endingElection"
       @close="closeDetailModal"
       @add-position="openAddPositionModal"
       @vote="openVoteModal"
@@ -213,6 +213,7 @@ const creatingPosition = ref(false)
 const nominatingCandidate = ref(false)
 const castingVote = ref(false)
 const loadingDetail = ref(false)
+const endingElection = ref(false)
 
 const electionResults = ref<ElectionResultsResponse['data'] | null>(null)
 
@@ -358,6 +359,7 @@ const handleEndElection = async (election: ElectionWithDetails) => {
     return
   }
   
+  endingElection.value = true
   try {
     await electionMockAPI.deleteElection(election._id)
     await loadElections()
@@ -365,6 +367,8 @@ const handleEndElection = async (election: ElectionWithDetails) => {
     showToast('Election ended successfully', 'success')
   } catch (error) {
     showToast('Failed to end election', 'error')
+  } finally {
+    endingElection.value = false
   }
 }
 

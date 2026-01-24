@@ -152,7 +152,7 @@
                   <span
                     :class="[
                       'w-2 h-2 rounded-full',
-                      member.user?.status === 'online' ? 'bg-green-500' : 'bg-gray-400'
+                      member.user?.status === 'online' ? 'bg-accent' : 'bg-gray-400'
                     ]"
                   ></span>
                   <span class="text-xs text-secondary capitalize">{{ member.user?.status || 'offline' }}</span>
@@ -220,7 +220,7 @@
               <span
                 :class="[
                   'px-2 py-1 text-xs rounded-full',
-                  getMeetingStatus(meeting.time.from, meeting.time.to) === 'active' ? 'bg-green-100 text-green-600' :
+                  getMeetingStatus(meeting.time.from, meeting.time.to) === 'active' ? 'bg-accent/50 text-accent' :
                   getMeetingStatus(meeting.time.from, meeting.time.to) === 'upcoming' ? 'bg-blue-100 text-blue-600' :
                   'bg-gray-100 text-gray-600'
                 ]"
@@ -276,13 +276,13 @@
                 <span
                   :class="[
                     'px-2 py-1 text-xs rounded-full',
-                    getElectionStatus(election.date_from, election.date_to) === 'active' ? 'bg-green-100 text-green-600' :
-                    getElectionStatus(election.date_from, election.date_to) === 'upcoming' ? 'bg-blue-100 text-blue-600' :
+                    election.status === 'active' ? 'bg-accent/50 text-accent' :
+                    election.status === 'upcoming' ? 'bg-blue-100 text-blue-600' :
                     'bg-gray-100 text-gray-600'
                   ]"
                 >
-                  {{ getElectionStatus(election.date_from, election.date_to) === 'active' ? 'Active' :
-                     getElectionStatus(election.date_from, election.date_to) === 'upcoming' ? 'Upcoming' : 'Ended' }}
+                  {{ election.status === 'active' ? 'Active' :
+                     election.status === 'upcoming' ? 'Upcoming' : 'Ended' }}
                 </span>
                 <!-- 3-dot menu for election actions -->
                 <div class="relative" v-if="group.isMember">
@@ -298,6 +298,20 @@
                     class="absolute right-0 top-full mt-1 w-48 bg-popover border border-muted rounded-lg shadow-lg py-1 z-10"
                   >
                     <button
+                      @click="handleViewElectionDetails(election)"
+                      class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-muted flex items-center gap-2"
+                    >
+                      <i class="pi pi-eye text-accent"></i>
+                      View Details
+                    </button>
+                    <button
+                      @click="handleVote(election._id)"
+                      class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-muted flex items-center gap-2"
+                    >
+                      <i class="pi pi-check-square text-accent"></i>
+                      Vote
+                    </button>
+                    <button
                       @click="handleAddPosition(election._id)"
                       class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-muted flex items-center gap-2"
                     >
@@ -308,9 +322,17 @@
                       @click="handleNominateMember(election._id)"
                       class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-muted flex items-center gap-2"
                     >
-                      <i class="pi pi-user-plus text-green-600"></i>
+                      <i class="pi pi-user-plus text-accent"></i>
                       Nominate Member
                     </button>
+                    <button
+                      @click="handleEndElection(election._id)"
+                      class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-muted flex items-center gap-2"
+                    >
+                      <i class="pi pi-stop-circle text-accent"></i>
+                      End Election
+                    </button>
+                   
                   </div>
                 </div>
               </div>
@@ -400,12 +422,58 @@
         @nominate="handleNominateCandidate"
       />
 
+      <!-- End Election Modal -->
+      <EndElectionModal
+        :is-open="showEndElectionModal"
+        :election-id="selectedElectionForEnd?.id || ''"
+        :election-name="selectedElectionForEnd?.name"
+        :loading="endElectionMutation.isPending.value"
+        @close="showEndElectionModal = false; selectedElectionForEnd = null"
+        @end="handleEndElectionSubmit"
+      />
+
+      <!-- Vote Modal -->
+      <VoteModal
+        :is-open="showVoteModal"
+        :election-id="selectedElectionForVote?.id || ''"
+        :election-name="selectedElectionForVote?.name"
+        :positions="votePositionsList"
+        :candidates="voteCandidatesList"
+        :loading="castVoteMutation.isPending.value"
+        @close="closeVoteModal"
+        @vote="handleVoteSubmit"
+      />
+
+      <!-- Election Detail Modal -->
+      <ElectionDetailModal
+        :is-open="showElectionDetailModal"
+        :election="selectedElectionForDetail"
+        :results="electionResults"
+        :loading="endElectionMutation.isPending.value"
+        @close="closeElectionDetailModal"
+        @add-position="handleAddPosition"
+        @vote="handleVoteFromDetail"
+        @end-election="handleEndElectionFromDetail"
+      />
+
+      <!-- Toast Notification -->
+      <Transition name="toast">
+        <div 
+          v-if="toast.show" 
+          class="fixed bottom-6 right-6 px-6 py-4 rounded-xl shadow-lg flex items-center gap-3 z-50"
+          :class="toast.type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'"
+        >
+          <i :class="toast.type === 'success' ? 'pi pi-check-circle' : 'pi pi-times-circle'" class="text-xl"></i>
+          <span class="font-medium">{{ toast.message }}</span>
+        </div>
+      </Transition>
+
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import type { GroupWithDetails, GroupMemberWithUser, GroupMeeting, ElectionWithDetails, Position, CandidateWithDetails } from '../../../lib/typings/index.typings'
@@ -414,13 +482,21 @@ import { useDeleteGroupMutation } from '../../../lib/apis/group/delete-group.api
 import { useLeaveGroupMutation } from '../../../lib/apis/group/leave-group.api'
 import { useMeetingsByGroup } from '../../../lib/apis/meeting/list-meeting-by-group.api'
 import { useElections } from '../../../lib/apis/election/list-elections.api'
+import { useElectionsByGroup } from '../../../lib/apis/election/get-elections-by-group.api'
 import { useElectionPositions, fetchElectionPositions } from '../../../lib/apis/election/get-election-positions.api'
 import { useGroupUsers, fetchGroupUsers } from '../../../lib/apis/group/get-group-users.api'
 import { useCreatePositionMutation } from '../../../lib/apis/position/create-position.api'
 import { useNominateCandidateMutation } from '../../../lib/apis/candidate/nominate-candidate.api'
 import { fetchElectionCandidates } from '../../../lib/apis/candidate/get-election-candidates.api'
+import { useEndElectionMutation } from '../../../lib/apis/election/end-election.api'
+import { useCastVoteMutation } from '../../../lib/apis/vote/cast-vote.api'
+import { useElectionById, fetchElectionById } from '../../../lib/apis/election/get-election-by-id.api'
+import { useVotesByElection, fetchVotesByElection } from '../../../lib/apis/vote/get-votes-by-election.api'
 import CreatePositionModal from './_components/CreatePositionModal.vue'
 import NominateCandidateModal from './_components/NominateCandidateModal.vue'
+import EndElectionModal from './_components/EndElectionModal.vue'
+import VoteModal from './_components/VoteModal.vue'
+import ElectionDetailModal from '../election-page/_components/ElectionDetailModal.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -432,6 +508,12 @@ const showCreatePositionModal = ref(false)
 const selectedElectionForPosition = ref<{ id: string; name: string } | null>(null)
 const showNominateModal = ref(false)
 const selectedElectionForNomination = ref<{ id: string; name: string } | null>(null)
+const showEndElectionModal = ref(false)
+const selectedElectionForEnd = ref<{ id: string; name: string } | null>(null)
+const showVoteModal = ref(false)
+const selectedElectionForVote = ref<{ id: string; name: string } | null>(null)
+const showElectionDetailModal = ref(false)
+const selectedElectionForDetail = ref<ElectionWithDetails | null>(null)
 
 // Get group ID from route params
 const groupId = computed(() => route.params.groupId as string)
@@ -456,17 +538,23 @@ const {
   isLoading: meetingsLoading 
 } = useMeetingsByGroup(groupId.value)
 
-// Fetch all elections and filter by group
+// Fetch elections for this group only (more efficient)
 const { 
   data: allElections, 
   isLoading: electionsLoading 
-} = useElections()
+} = useElectionsByGroup(groupId.value)
 
 // Create position mutation
 const createPositionMutation = useCreatePositionMutation()
 
 // Nominate candidate mutation
 const nominationMutation = useNominateCandidateMutation()
+
+// End election mutation
+const endElectionMutation = useEndElectionMutation()
+
+// Cast vote mutation
+const castVoteMutation = useCastVoteMutation()
 
 // Current nomination election ID - updates when election is selected
 const currentNominationElectionId = ref('')
@@ -477,16 +565,10 @@ const groupMeetings = computed(() => {
   return (meetings.value || []).slice(0, 3) // Show up to 3 meetings
 })
 
-// Filter elections for this group
+// Elections for this group (already filtered by API)
 const groupElections = computed(() => {
   if (!allElections.value || !group.value) return []
-  return allElections.value
-    .filter((e: any) => {
-      // Backend transforms groupId → group in response, so check both
-      const electionGroupId = (e.group as any)?._id || e.group || (e.groupId as any)?._id || e.groupId
-      return electionGroupId === groupId.value
-    })
-    .slice(0, 3) // Show up to 3 elections
+  return allElections.value.slice(0, 3) // Show up to 3 elections
 })
 
 // Separate creator from regular members
@@ -549,17 +631,6 @@ const getMeetingStatus = (from: string, to: string): 'active' | 'upcoming' | 'pa
   return 'past'
 }
 
-// Get election status based on dates
-const getElectionStatus = (from: string, to: string): 'active' | 'upcoming' | 'ended' => {
-  const now = new Date()
-  const fromDate = new Date(from)
-  const toDate = new Date(to)
-  
-  if (now >= fromDate && now <= toDate) return 'active'
-  if (now < fromDate) return 'upcoming'
-  return 'ended'
-}
-
 // Go back to chat
 const goBack = () => {
   router.push('/')
@@ -572,9 +643,11 @@ const handleDeleteGroup = async () => {
   try {
     await deleteGroupMutation.mutateAsync(groupId.value)
     showDeleteModal.value = false
+    showToast('Group deleted successfully', 'success')
     router.push('/')
   } catch (err) {
     console.error('Error deleting group:', err)
+    showToast('Failed to delete group', 'error')
   }
 }
 
@@ -585,10 +658,29 @@ const handleLeaveGroup = async () => {
   try {
     await leaveGroupMutation.mutateAsync(groupId.value)
     showLeaveModal.value = false
+    showToast('You have left the group successfully', 'success')
     router.push('/')
   } catch (err) {
     console.error('Error leaving group:', err)
+    showToast('Failed to leave group', 'error')
   }
+}
+
+// Toast state
+const toast = reactive({
+  show: false,
+  message: '',
+  type: 'success' as 'success' | 'error'
+})
+
+// Show toast notification
+const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+  toast.message = message
+  toast.type = type
+  toast.show = true
+  setTimeout(() => {
+    toast.show = false
+  }, 3000)
 }
 
 // Get error message
@@ -627,8 +719,10 @@ const handleCreatePosition = async (data: { electionId: string; position: string
     await createPositionMutation.mutateAsync(data)
     showCreatePositionModal.value = false
     selectedElectionForPosition.value = null
+    showToast('Position created successfully!', 'success')
   } catch (err) {
     console.error('Error creating position:', err)
+    showToast('Failed to create position', 'error')
   }
 }
 
@@ -670,13 +764,157 @@ const closeNominateModal = () => {
   selectedElectionForNomination.value = null
 }
 
+// Close vote modal
+const closeVoteModal = () => {
+  showVoteModal.value = false
+  selectedElectionForVote.value = null
+}
+
 // Handle nominate candidate
 const handleNominateCandidate = async (data: { electionId: string; positionId: string; userId: string }) => {
   try {
     await nominationMutation.mutateAsync(data)
     closeNominateModal()
+    showToast('Candidate nominated successfully!', 'success')
   } catch (err) {
     console.error('Error nominating candidate:', err)
+    showToast('Failed to nominate candidate', 'error')
+  }
+}
+
+// Handle end election - open modal
+const handleEndElection = (electionId: string) => {
+  activeElectionMenu.value = null
+  const election = allElections.value?.find((e: any) => e._id === electionId)
+  selectedElectionForEnd.value = { 
+    id: electionId, 
+    name: formatElectionDate(election?.date_from) + ' - ' + formatElectionDate(election?.date_to)
+  }
+  showEndElectionModal.value = true
+}
+
+// Handle end election submit
+const handleEndElectionSubmit = async (data: { electionId: string }) => {
+  try {
+    await endElectionMutation.mutateAsync(data.electionId)
+    showEndElectionModal.value = false
+    selectedElectionForEnd.value = null
+    showToast('Election ended successfully', 'success')
+  } catch (err) {
+    console.error('Error ending election:', err)
+    showToast('Failed to end election', 'error')
+  }
+}
+
+// Handle vote - open modal
+const handleVote = (electionId: string) => {
+  activeElectionMenu.value = null
+  const election = allElections.value?.find((e: any) => e._id === electionId)
+  selectedElectionForVote.value = { 
+    id: electionId, 
+    name: formatElectionDate(election?.date_from) + ' - ' + formatElectionDate(election?.date_to)
+  }
+  showVoteModal.value = true
+}
+
+// Handle view election details - fetch fresh data from API
+const handleViewElectionDetails = async (election: any) => {
+  activeElectionMenu.value = null
+  const electionId = election._id
+  
+  // Fetch fresh election data from API
+  try {
+    const freshElection = await fetchElectionById(electionId)
+    selectedElectionForDetail.value = freshElection
+    
+    // Fetch election results
+    const results = await fetchVotesByElection(electionId)
+    electionResults.value = results
+    
+    showElectionDetailModal.value = true
+  } catch (err) {
+    console.error('Error fetching election details:', err)
+    // Fallback to local data
+    selectedElectionForDetail.value = election as ElectionWithDetails
+    showElectionDetailModal.value = true
+  }
+}
+
+// Store election results
+const electionResults = ref<any>(null)
+
+// Close election detail modal
+const closeElectionDetailModal = () => {
+  showElectionDetailModal.value = false
+  selectedElectionForDetail.value = null
+}
+
+// Handle vote from election detail modal
+const handleVoteFromDetail = (data: { positionId: string; candidates: any[] }) => {
+  const election = selectedElectionForDetail.value
+  if (election) {
+    selectedElectionForVote.value = { 
+      id: election._id, 
+      name: formatElectionDate(election.date_from) + ' - ' + formatElectionDate(election.date_to)
+    }
+    // Set up vote modal with the position and candidates
+    showElectionDetailModal.value = false
+    // We need to set up the vote modal data - fetch positions and candidates for this election
+    fetchVoteDataForPosition(election._id, data.positionId, data.candidates)
+  }
+}
+
+// Fetch vote data and open vote modal
+const fetchVoteDataForPosition = async (electionId: string, positionId: string, candidates: any[]) => {
+  voteLoading.value = true
+  try {
+    // Fetch all positions for the election
+    const positionsResult = await fetchElectionPositions(electionId)
+    votePositionsList.value = positionsResult
+    
+    // Use provided candidates or fetch them
+    if (candidates && candidates.length > 0) {
+      voteCandidatesList.value = candidates
+    } else {
+      const candidatesResult = await fetchElectionCandidates(electionId)
+      voteCandidatesList.value = candidatesResult
+    }
+    
+    showVoteModal.value = true
+  } catch (err) {
+    console.error('Error fetching vote data:', err)
+  } finally {
+    voteLoading.value = false
+  }
+}
+
+// Handle end election from election detail modal
+const handleEndElectionFromDetail = (election: ElectionWithDetails) => {
+  closeElectionDetailModal()
+  selectedElectionForEnd.value = { 
+    id: election._id, 
+    name: formatElectionDate(election.date_from) + ' - ' + formatElectionDate(election.date_to)
+  }
+  showEndElectionModal.value = true
+}
+
+// Handle vote submit
+const handleVoteSubmit = async (data: { electionId: string; votes: { positionId: string; candidateId: string }[] }) => {
+  try {
+    // Cast a vote for each position
+    for (const vote of data.votes) {
+      await castVoteMutation.mutateAsync({
+        electionId: data.electionId,
+        candidateId: vote.candidateId,
+        positionId: vote.positionId
+      })
+    }
+    showVoteModal.value = false
+    selectedElectionForVote.value = null
+    showToast('Vote cast successfully!', 'success')
+  } catch (err) {
+    console.error('Error casting vote:', err)
+    showToast('Failed to cast vote', 'error')
   }
 }
 
@@ -690,6 +928,11 @@ const nominationPositionsList = ref<Position[]>([])
 const nominationGroupMembersList = ref<GroupMemberWithUser[]>([])
 const nominationCandidatesList = ref<CandidateWithDetails[]>([])
 const nominationLoading = ref(false)
+
+// State for vote modal
+const votePositionsList = ref<Position[]>([])
+const voteCandidatesList = ref<CandidateWithDetails[]>([])
+const voteLoading = ref(false)
 
 // Watch for modal open state to trigger API calls
 watch(showNominateModal, async (isOpen) => {
@@ -717,6 +960,26 @@ watch(showNominateModal, async (isOpen) => {
   }
 })
 
+// Watch for vote modal open state to trigger API calls
+watch(showVoteModal, async (isOpen) => {
+  if (isOpen && selectedElectionForVote.value) {
+    voteLoading.value = true
+    try {
+      // Fetch positions directly
+      const positionsResult = await fetchElectionPositions(selectedElectionForVote.value.id)
+      votePositionsList.value = positionsResult
+      
+      // Fetch existing candidates
+      const candidatesResult = await fetchElectionCandidates(selectedElectionForVote.value.id)
+      voteCandidatesList.value = candidatesResult
+    } catch (err) {
+      console.error('Error fetching vote data:', err)
+    } finally {
+      voteLoading.value = false
+    }
+  }
+})
+
 onMounted(() => {
   document.addEventListener('click', closeMenus)
 })
@@ -725,4 +988,43 @@ onUnmounted(() => {
   document.removeEventListener('click', closeMenus)
 })
 </script>
+
+<style scoped>
+/* Toast transitions */
+.toast-enter-active {
+  animation: slideInRight 0.3s ease-out;
+}
+
+.toast-leave-active {
+  animation: slideOutRight 0.3s ease-in;
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateX(100px);
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(100px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideOutRight {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100px);
+  }
+}
+</style>
 

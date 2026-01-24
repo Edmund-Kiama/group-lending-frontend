@@ -31,7 +31,7 @@ const routes: RouteRecordRaw[] = [
     path: '/',
     name: 'Chat',
     component: () => import('../components/pages/chat-page/Chat.page.vue'),
-    meta: { requiresAuth: false },
+    meta: { requiresAuth: true },
   },
   {
     path: '/group/:groupId',
