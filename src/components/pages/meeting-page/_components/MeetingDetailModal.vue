@@ -106,7 +106,7 @@
 
           <!-- Invitee List -->
           <InviteeList
-            :invitees="meeting.invitedUsers || []"
+            :invitees="meeting.invited || []"
             :user-response="meeting.userResponse"
             :show-summary="true"
             :show-user-response="!isCreator && !isPastMeeting"
@@ -181,20 +181,20 @@ const responding = reactive({
 
 // Computed properties
 const groupName = computed(() => {
-  return (props.meeting?.groupDetails as any)?.name || 'Unknown Group'
+  return (props.meeting?.groupId as any)?.name || 'Unknown Group'
 })
 
 const groupAvatar = computed(() => {
-  const group = props.meeting?.groupDetails as any
+  const group = props.meeting?.groupId as any
   return group?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(groupName.value)}&background=random`
 })
 
 const creatorName = computed(() => {
-  return (props.meeting?.creatorDetails as any)?.name || 'Unknown'
+  return (props.meeting?.created_by as any)?.name || 'Unknown'
 })
 
 const creatorAvatar = computed(() => {
-  const creator = props.meeting?.creatorDetails as any
+  const creator = props.meeting?. created_by as any
   return creator?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(creatorName.value)}&background=random`
 })
 

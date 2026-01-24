@@ -1,119 +1,150 @@
 <template>
   <div 
-    class="bg-surface rounded-xl border transition-all duration-300 cursor-pointer hover:shadow-lg group"
+    class="bg-surface pl-2 pt-2 rounded-xl border transition-all duration-300 cursor-pointer hover:shadow-lg group relative"
     :class="[
       isPast 
         ? 'border-secondary/20 opacity-75 hover:opacity-100' 
         : 'border-secondary/30 hover:border-accent/50',
       isSelected ? 'ring-2 ring-accent border-accent' : ''
     ]"
-    @click="$emit('click', meeting)"
   >
-    <!-- Header with Group Info -->
-    <div class="p-4 border-b border-secondary/20 flex items-start justify-between">
-      <div class="flex items-center gap-3">
-        <!-- Group Avatar -->
-        <img 
-          :src="groupAvatar" 
-          :alt="groupName"
-          class="w-12 h-12 rounded-xl object-cover ring-2 ring-background"
+    <!-- Selection Checkbox - Similar to notification page style -->
+    <div 
+      v-if="showSelection"
+      class="shrink-0 mt-1"
+      @click.stop
+    >
+      <label class="flex items-center cursor-pointer select-none">
+        <input 
+          type="checkbox" 
+          :checked="isSelected"
+          @change="emit('toggle-select', meeting._id)"
+          class="w-5 h-5 rounded border-secondary/30 text-accent focus:ring-accent cursor-pointer bg-background"
         />
-        <div>
-          <h3 class="font-semibold text-primary group-hover:text-accent transition-colors">
-            {{ groupName }}
-          </h3>
-          <p class="text-sm text-secondary">
-            Created by {{ creatorName }}
-          </p>
-        </div>
-      </div>
-
-      <!-- Status Badge -->
-      <span
-        class="px-2.5 py-1 text-xs font-medium rounded-full flex items-center gap-1"
-        :class="statusBadgeClass"
-      >
-        <i :class="statusIcon"></i>
-        {{ statusLabel }}
-      </span>
+      </label>
     </div>
 
-    <!-- Meeting Details -->
-    <div class="p-4 space-y-3">
-      <!-- Location -->
-      <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
-          <i class="pi pi-map-marker text-accent"></i>
-        </div>
-        <div>
-          <p class="text-sm text-secondary">Location</p>
-          <p class="font-medium text-primary">{{ meeting.location }}</p>
-        </div>
-      </div>
-
-      <!-- Date & Time -->
-      <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
-          <i class="pi pi-calendar text-accent"></i>
-        </div>
-        <div>
-          <p class="text-sm text-secondary">Date & Time</p>
-          <p class="font-medium text-primary">{{ formattedDate }}</p>
-          <p class="text-sm text-secondary">{{ formattedTime }}</p>
-        </div>
-      </div>
-
-      <!-- Invitee Summary -->
-      <div class="flex items-center gap-2 pt-2">
-        <div class="flex -space-x-2">
-          <div
-            v-for="(invitee, index) in displayedInvitees"
-            :key="index"
-            class="w-7 h-7 rounded-full border-2 border-surface object-cover bg-surface overflow-hidden"
-          >
-            <img 
-              :src="getAvatar(invitee)" 
-              :alt="getName(invitee)"
-              class="w-full h-full object-cover"
-            />
-          </div>
-          <div
-            v-if="remainingCount > 0"
-            class="w-7 h-7 rounded-full border-2 border-surface bg-surface flex items-center justify-center text-xs text-secondary font-medium"
-          >
-            +{{ remainingCount }}
+    <!-- Card Content (click triggers meeting detail) -->
+    <div @click="handleCardClick">
+      <!-- Header with Group Info -->
+      <div class="p-4 border-b border-secondary/20 flex items-start justify-between" :class="{ 'pl-0': showSelection }">
+        <div class="flex items-start gap-3 flex-1 min-w-0">
+          <!-- Group Avatar -->
+          <img 
+            :src="groupAvatar" 
+            :alt="groupName"
+            class="w-12 h-12 rounded-xl object-cover ring-2 ring-background flex-shrink-0"
+          />
+          <div class="min-w-0 flex-1">
+            <h3 class="font-semibold text-primary group-hover:text-accent transition-colors truncate">
+              {{ groupName }}
+            </h3>
+            <p class="text-sm text-secondary truncate">
+              Created by {{ creatorName }}
+            </p>
           </div>
         </div>
-        <span class="text-sm text-secondary ml-2">
-          <span class="font-medium text-primary">{{ acceptedCount }}</span> going
+
+        <!-- Status Badge -->
+        <span
+          class="px-2.5 py-1 text-xs font-medium rounded-full flex items-center gap-1 ml-2 flex-shrink-0"
+          :class="statusBadgeClass"
+        >
+          <i :class="statusIcon"></i>
+          {{ statusLabel }}
         </span>
       </div>
-    </div>
 
-    <!-- Footer Actions -->
-    <div class="px-4 py-3 border-t border-secondary/20 flex items-center justify-between">
-      <!-- Time Info -->
-      <div class="text-sm text-secondary">
-        <i class="pi pi-clock mr-1"></i>
-        {{ relativeTime }}
+      <!-- Meeting Details -->
+      <div class="p-4 space-y-3">
+        <!-- Location -->
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
+            <i class="pi pi-map-marker text-accent"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-sm text-secondary">Location</p>
+            <p class="font-medium text-primary truncate">{{ meeting.location }}</p>
+          </div>
+        </div>
+
+        <!-- Date & Time -->
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
+            <i class="pi pi-calendar text-accent"></i>
+          </div>
+          <div>
+            <p class="text-sm text-secondary">Date & Time</p>
+            <p class="font-medium text-primary">{{ formattedDate }}</p>
+            <p class="text-sm text-secondary">{{ formattedTime }}</p>
+          </div>
+        </div>
+
+        <!-- Invitee Summary -->
+        <div class="flex items-center gap-2 pt-2">
+          <div class="flex -space-x-2">
+            <div
+              v-for="(invitee, index) in displayedInvitees"
+              :key="index"
+              class="w-7 h-7 rounded-full border-2 border-surface object-cover bg-surface overflow-hidden"
+            >
+              <img 
+                :src="getAvatar(invitee)" 
+                :alt="getName(invitee)"
+                class="w-full h-full object-cover"
+              />
+            </div>
+            <div
+              v-if="remainingCount > 0"
+              class="w-7 h-7 rounded-full border-2 border-surface bg-surface flex items-center justify-center text-xs text-secondary font-medium"
+            >
+              +{{ remainingCount }}
+            </div>
+          </div>
+          <span class="text-sm text-secondary ml-2">
+            <span class="font-medium text-primary">{{ acceptedCount }}</span> going
+          </span>
+        </div>
       </div>
 
-      <!-- Action Button -->
-      <button
-        v-if="showActionButton"
-        @click.stop="$emit('action', meeting)"
-        class="px-3 py-1.5 bg-accent/10 text-accent hover:bg-accent/20 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
-      >
-        <i :class="actionIcon"></i>
-        {{ actionLabel }}
-      </button>
-    </div>
+      <!-- Footer Actions -->
+      <div class="px-4 py-3 border-t border-secondary/20 flex items-center justify-between">
+        <!-- Time Info -->
+        <div class="text-sm text-secondary">
+          <i class="pi pi-clock mr-1"></i>
+          {{ relativeTime }}
+        </div>
 
-    <!-- Unread Indicator -->
-    <div 
-      v-if="hasUnread"
-      class="absolute top-4 right-4 w-3 h-3 rounded-full bg-accent"
-    ></div>
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2">
+          <!-- Delete Button (Only for creator) -->
+          <button
+            v-if="meeting.isCreator && showDeleteButton"
+            @click.stop="$emit('delete', meeting)"
+            class="px-3 py-1.5 bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
+          >
+            <i class="pi pi-trash"></i>
+            Delete
+          </button>
+          
+          <!-- View Details Button -->
+          <button
+            v-if="showActionButton"
+            @click.stop="$emit('action', meeting)"
+            class="px-3 py-1.5 bg-accent/10 text-accent hover:bg-accent/20 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
+          >
+            <i :class="actionIcon"></i>
+            {{ actionLabel }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Unread Indicator -->
+      <div 
+        v-if="hasUnread"
+        class="absolute top-3 right-3 w-3 h-3 rounded-full bg-accent z-20"
+      ></div>
+    </div>
   </div>
 </template>
 
@@ -124,6 +155,8 @@ import type { MeetingWithDetails, User } from '../../../../lib/typings/index.typ
 interface Props {
   meeting: MeetingWithDetails
   isSelected?: boolean
+  showSelection?: boolean
+  showDeleteButton?: boolean
   showActionButton?: boolean
   actionLabel?: string
   actionIcon?: string
@@ -131,29 +164,38 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   isSelected: false,
+  showSelection: false,
+  showDeleteButton: true,
   showActionButton: true,
   actionLabel: 'View Details',
   actionIcon: 'pi pi-eye'
 })
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'click', meeting: MeetingWithDetails): void
   (e: 'action', meeting: MeetingWithDetails): void
+  (e: 'delete', meeting: MeetingWithDetails): void
+  (e: 'toggle-select', meetingId: string): void
 }>()
+
+// Handle card click - open meeting detail
+const handleCardClick = () => {
+  emit('click', props.meeting)
+}
 
 // Computed properties
 const groupName = computed(() => {
-  const group = props.meeting.groupDetails
+  const group = props.meeting.groupId
   return (group as any)?.name || 'Unknown Group'
 })
 
 const groupAvatar = computed(() => {
-  const group = props.meeting.groupDetails
+  const group = props.meeting.groupId
   return (group as any)?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(groupName.value)}&background=random`
 })
 
 const creatorName = computed(() => {
-  const creator = props.meeting.creatorDetails
+  const creator = props.meeting.created_by
   return (creator as any)?.name || 'Unknown'
 })
 
@@ -244,15 +286,15 @@ const relativeTime = computed(() => {
 })
 
 const acceptedCount = computed(() => {
-  return props.meeting.invitedUsers?.filter(i => i.status === 'accepted').length || 0
+  return props.meeting.invited?.filter(i => i.status === 'accepted').length || 0
 })
 
 const displayedInvitees = computed(() => {
-  return props.meeting.invitedUsers?.slice(0, 4) || []
+  return props.meeting.invited?.slice(0, 4) || []
 })
 
 const remainingCount = computed(() => {
-  const total = props.meeting.invitedUsers?.length || 0
+  const total = props.meeting.invited?.length || 0
   return Math.max(0, total - 4)
 })
 

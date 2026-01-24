@@ -17,7 +17,7 @@
           <div class="hidden md:flex items-center gap-4">
             <div class="bg-background/50 rounded-xl px-4 py-2 border border-secondary/20">
               <p class="text-sm text-secondary">Upcoming</p>
-              <p class="text-xl font-bold text-primary">{{ upcomingCount }}</p>
+              <p class="text-xl font-bold text-primary">{{ countsData?.upcoming || 0 }}</p>
             </div>
             <div class="bg-background/50 rounded-xl px-4 py-2 border border-secondary/20">
               <p class="text-sm text-secondary">Pending</p>
@@ -25,7 +25,7 @@
             </div>
             <div class="bg-background/50 rounded-xl px-4 py-2 border border-secondary/20">
               <p class="text-sm text-secondary">Past</p>
-              <p class="text-xl font-bold text-secondary">{{ pastCount }}</p>
+              <p class="text-xl font-bold text-secondary">{{ countsData?.past || 0 }}</p>
             </div>
           </div>
         </div>
@@ -46,10 +46,48 @@
         />
       </div>
 
+      <!-- Selection Toolbar -->
+      <Transition name="slide-down">
+        <div 
+          v-if="selectedIds.size > 0" 
+          class="px-6 py-3 bg-accent/10 border-y border-accent/20 mb-4 shrink-0"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-4">
+              <span class="text-sm font-medium text-primary">
+                {{ selectedIds.size }} selected
+              </span>
+              <button 
+                @click="selectAllVisible"
+                class="text-sm text-secondary hover:text-primary transition-colors"
+              >
+                Select All Visible
+              </button>
+              <button 
+                @click="clearSelection"
+                class="text-sm text-secondary hover:text-primary transition-colors"
+              >
+                Clear Selection
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button 
+                @click="deleteSelected"
+                class="px-3 py-1.5 text-sm rounded-lg bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 transition-colors"
+                :disabled="isDeletingMultiple"
+              >
+                <i class="pi pi-trash mr-1"></i>
+                {{ isDeletingMultiple ? 'Deleting...' : 'Delete Selected' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
       <!-- Meetings Content -->
       <div class="flex-1 overflow-y-auto p-6">
         <!-- Loading State -->
-        <div v-if="loading" class="flex justify-center py-16">
+        <div v-if="isLoading" class="flex justify-center py-16">
           <div class="flex flex-col items-center gap-4">
             <i class="pi pi-spin pi-spinner text-4xl text-accent"></i>
             <p class="text-secondary">Loading meetings...</p>
@@ -64,11 +102,16 @@
               v-for="meeting in filteredMeetings"
               :key="meeting._id"
               :meeting="meeting"
+              :is-selected="selectedIds.has(meeting._id)"
+              :show-selection="true"
               :show-action-button="true"
+              :show-delete-button="meeting.isCreator"
               action-label="View Details"
               action-icon="pi pi-eye"
               @click="openMeetingDetail"
               @action="openMeetingDetail"
+              @delete="handleDeleteMeeting"
+              @toggle-select="toggleSelect"
             />
           </div>
 
@@ -78,12 +121,30 @@
               v-for="meeting in filteredMeetings"
               :key="meeting._id"
               :meeting="meeting"
+              :is-selected="selectedIds.has(meeting._id)"
+              :show-selection="true"
               :show-action-button="true"
+              :show-delete-button="meeting.isCreator"
               action-label="View Details"
               action-icon="pi pi-eye"
               @click="openMeetingDetail"
               @action="openMeetingDetail"
+              @delete="handleDeleteMeeting"
+              @toggle-select="toggleSelect"
             />
+          </div>
+
+          <!-- Load More Button -->
+          <div v-if="hasMoreMeetings" class="flex justify-center mt-8">
+            <button
+              @click="loadMore"
+              :disabled="isLoadingMore"
+              class="px-6 py-3 bg-surface border border-secondary/30 text-secondary rounded-xl font-medium hover:border-accent hover:text-accent transition-colors flex items-center gap-2"
+            >
+              <i v-if="isLoadingMore" class="pi pi-spin pi-spinner"></i>
+              <i v-else class="pi pi-plus-circle"></i>
+              {{ isLoadingMore ? 'Loading...' : 'Load More' }}
+            </button>
           </div>
         </div>
 
@@ -139,6 +200,16 @@
       @delete="handleDeleteMeeting"
     />
 
+    <!-- Delete Confirmation Modal -->
+    <DeleteConfirmationModal
+      :is-open="isDeleteModalOpen"
+      title="Delete Meeting"
+      :message="deleteConfirmationMessage"
+      :is-loading="deleteMeetingMutation.isPending.value"
+      @close="closeDeleteModal"
+      @confirm="handleConfirmDelete"
+    />
+
     <!-- Toast Notification -->
     <Transition name="toast">
       <div 
@@ -154,28 +225,45 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted } from 'vue'
-import type { MeetingWithDetails, Group, User, MeetingTime } from '../../../lib/typings/index.typings'
-import { meetingMockAPI, mockGroups, mockUsers, currentUser } from '../../../lib/mockData'
+import { ref, computed, reactive, watch } from 'vue'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
+import { useUserMeetings, deleteMeeting, deleteMultipleMeetings } from '../../../lib/apis/meeting/list-user-meetings.api'
+import { meetingMockAPI } from '../../../lib/mockData'
+import type { MeetingWithDetails, Group, User, MeetingTime, ObjectId } from '../../../lib/typings/index.typings'
+import { useAuthStore } from '../../../stores/auth.store'
 import MeetingFilters from './_components/MeetingFilters.vue'
 import MeetingCard from './_components/MeetingCard.vue'
-import MeetingList from './_components/MeetingList.vue'
 import CreateMeetingModal from './_components/CreateMeetingModal.vue'
 import MeetingDetailModal from './_components/MeetingDetailModal.vue'
+import DeleteConfirmationModal from './_components/DeleteConfirmationModal.vue'
+
+// Query Client
+const queryClient = useQueryClient()
+
+// Auth store for current user
+const authStore = useAuthStore()
+const currentUser = authStore.getUser()
+const currentUserId = currentUser._id
 
 // State
-const loading = ref(true)
-const meetings = ref<MeetingWithDetails[]>([])
 const searchQuery = ref('')
 const activeFilter = ref('all')
 const view = ref<'list' | 'grid'>('grid')
+const currentPage = ref(1)
+const meetingsPerPage = 20
 
 // Modal states
 const isCreateModalOpen = ref(false)
 const isDetailModalOpen = ref(false)
+const isDeleteModalOpen = ref(false)
 const selectedMeeting = ref<MeetingWithDetails | null>(null)
+const meetingToDelete = ref<MeetingWithDetails | null>(null)
 const creatingMeeting = ref(false)
 const responding = reactive({ value: false })
+
+// Selection state
+const selectedIds = ref<Set<string>>(new Set())
+const isDeletingMultiple = ref(false)
 
 // Toast state
 const toast = reactive({
@@ -184,54 +272,100 @@ const toast = reactive({
   type: 'success' as 'success' | 'error'
 })
 
-// Mock data for groups and users
-const availableGroups = ref<Group[]>(mockGroups as unknown as Group[])
-const availableUsers = ref<User[]>(mockUsers)
+// Delete confirmation message
+const deleteConfirmationMessage = computed(() => {
+  if (meetingToDelete.value) {
+    return `Are you sure you want to delete the meeting at "${meetingToDelete.value.location}"? This action cannot be undone.`
+  }
+  return 'Are you sure you want to delete this meeting? This action cannot be undone.'
+})
+
+// Mock data for groups and users (for create modal)
+const availableGroups = ref<Group[]>([])
+const availableUsers = ref<User[]>([])
+
+// Get current filter params
+function getCurrentFilters() {
+  const filters: { status?: string; search?: string; page?: number; limit?: number } = {}
+
+  if (searchQuery.value) {
+    filters.search = searchQuery.value
+  }
+
+  if (activeFilter.value !== 'all') {
+    filters.status = activeFilter.value
+  }
+
+  // Add pagination
+  filters.page = currentPage.value
+  filters.limit = meetingsPerPage
+
+  return filters
+}
+
+// Fetch meetings with reactive filters
+const { 
+  data: responseData, 
+  isLoading,
+  refetch
+} = useUserMeetings(
+  currentUserId,
+  () => getCurrentFilters()
+)
+
+// Meetings list from API
+const meetingsData = computed(() => {
+  const data = responseData.value as any
+  return data?.data || []
+})
+
+// Counts from API response
+const countsData = computed(() => {
+  const data = responseData.value as any
+  return data?.counts || {}
+})
+
+// Pagination data
+const paginationData = computed(() => {
+  const data = responseData.value as any
+  return data?.pagination || { page: 1, limit: 20, total: 0, pages: 0 }
+})
+
+// Has more meetings
+const hasMoreMeetings = computed(() => {
+  return paginationData.value.page < paginationData.value.pages
+})
+
+// Loading more state
+const isLoadingMore = ref(false)
+
+// Pending count (meetings where user hasn't responded)
+const pendingCount = computed(() => {
+  return meetingsData.value.filter((m: MeetingWithDetails) => m.userResponse === 'pending').length
+})
 
 // Filter tabs
-const filterTabs = computed(() => [
-  { id: 'all', label: 'All', icon: 'pi pi-list', count: meetings.value.length },
-  { id: 'upcoming', label: 'Upcoming', icon: 'pi pi-calendar', count: upcomingCount.value },
-  { id: 'past', label: 'Past', icon: 'pi pi-history', count: pastCount.value },
-  { id: 'my-invitations', label: 'My Invitations', icon: 'pi pi-envelope', count: myInvitationsCount.value },
-  { id: 'created-by-me', label: 'Created by Me', icon: 'pi pi-star', count: createdByMeCount.value }
-])
-
-// Computed counts
-const upcomingCount = computed(() => {
-  const now = new Date()
-  return meetings.value.filter(m => new Date(m.time.from as string) > now).length
-})
-
-const pastCount = computed(() => {
-  const now = new Date()
-  return meetings.value.filter(m => new Date(m.time.to as string) < now).length
-})
-
-const pendingCount = computed(() => {
-  return meetings.value.filter(m => m.userResponse === 'pending').length
-})
-
-const myInvitationsCount = computed(() => {
-  return meetings.value.filter(m => 
-    m.userResponse && ['pending', 'accepted', 'declined'].includes(m.userResponse) && !m.isCreator
-  ).length
-})
-
-const createdByMeCount = computed(() => {
-  return meetings.value.filter(m => m.isCreator).length
+const filterTabs = computed(() => {
+  const c = countsData.value as any
+  return [
+    { id: 'all', label: 'All', icon: 'pi pi-list', count: c.total || 0 },
+    { id: 'upcoming', label: 'Upcoming', icon: 'pi pi-calendar', count: c.upcoming || 0 },
+    { id: 'past', label: 'Past', icon: 'pi pi-history', count: c.past || 0 },
+    { id: 'my-invitations', label: 'My Invitations', icon: 'pi pi-envelope', count: c.myInvitations || 0 },
+    { id: 'created-by-me', label: 'Created by Me', icon: 'pi pi-star', count: c.createdByMe || 0 }
+  ]
 })
 
 // Filtered meetings
 const filteredMeetings = computed(() => {
-  let result = [...meetings.value]
+  let result = [...meetingsData.value]
 
   // Apply search filter
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase()
-    result = result.filter(m => 
+    result = result.filter((m: MeetingWithDetails) => 
       m.location.toLowerCase().includes(query) ||
-      (m.groupDetails as any)?.name?.toLowerCase().includes(query)
+      (m.groupId as any)?.name?.toLowerCase().includes(query)
     )
   }
 
@@ -239,30 +373,30 @@ const filteredMeetings = computed(() => {
   const now = new Date()
   switch (activeFilter.value) {
     case 'upcoming':
-      result = result.filter(m => new Date(m.time.from as string) > now)
+      result = result.filter((m: MeetingWithDetails) => new Date(m.time.from as string) > now)
       break
     case 'past':
-      result = result.filter(m => new Date(m.time.to as string) < now)
+      result = result.filter((m: MeetingWithDetails) => new Date(m.time.to as string) < now)
       break
     case 'my-invitations':
-      result = result.filter(m => 
+      result = result.filter((m: MeetingWithDetails) => 
         m.userResponse && ['pending', 'accepted', 'declined'].includes(m.userResponse) && !m.isCreator
       )
       break
     case 'created-by-me':
-      result = result.filter(m => m.isCreator)
+      result = result.filter((m: MeetingWithDetails) => m.isCreator)
       break
   }
 
   // Sort by date (upcoming first for non-past filters)
   if (activeFilter.value !== 'past') {
-    result.sort((a, b) => {
+    result.sort((a: MeetingWithDetails, b: MeetingWithDetails) => {
       const dateA = new Date(a.time.from as string).getTime()
       const dateB = new Date(b.time.from as string).getTime()
       return dateA - dateB
     })
   } else {
-    result.sort((a, b) => {
+    result.sort((a: MeetingWithDetails, b: MeetingWithDetails) => {
       const dateA = new Date(a.time.to as string).getTime()
       const dateB = new Date(b.time.to as string).getTime()
       return dateB - dateA
@@ -272,18 +406,121 @@ const filteredMeetings = computed(() => {
   return result
 })
 
-// Methods
-const loadMeetings = async () => {
-  loading.value = true
-  try {
-    meetings.value = await meetingMockAPI.getMeetings()
-  } catch (error) {
-    showToast('Failed to load meetings', 'error')
-  } finally {
-    loading.value = false
+// Create meeting mutation
+const createMeetingMutation = useMutation({
+  mutationFn: (data: { 
+    groupId: string
+    location: string
+    time: MeetingTime
+    invited?: string[]
+    notes?: string
+  }) => {
+    return meetingMockAPI.createMeeting({
+      groupId: data.groupId,
+      location: data.location,
+      time: data.time,
+      invited: data.invited
+    })
+  },
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['meetings'] })
+    closeCreateModal()
+    showToast('Meeting created successfully!', 'success')
+  },
+  onError: () => {
+    showToast('Failed to create meeting', 'error')
+  },
+  onSettled: () => {
+    creatingMeeting.value = false
   }
+})
+
+// Respond to meeting mutation
+const respondToMeetingMutation = useMutation({
+  mutationFn: ({ meetingId, status }: { meetingId: string; status: 'accepted' | 'declined' }) => {
+    return meetingMockAPI.respondToMeeting(meetingId, status)
+  },
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['meetings'] })
+    // Update selected meeting
+    if (selectedMeeting.value) {
+      const updatedMeeting = meetingsData.value.find((m: MeetingWithDetails) => m._id === selectedMeeting.value?._id)
+      if (updatedMeeting) {
+        selectedMeeting.value = updatedMeeting
+      }
+    }
+    showToast('Response submitted successfully!', 'success')
+  },
+  onError: () => {
+    showToast('Failed to respond to meeting', 'error')
+  },
+  onSettled: () => {
+    responding.value = false
+  }
+})
+
+// Delete meeting mutation (single)
+const deleteMeetingMutation = useMutation({
+  mutationFn: (meetingId: string) => {
+    return deleteMeeting(meetingId)
+  },
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['meetings'] })
+    closeDeleteModal()
+    showToast('Meeting deleted successfully', 'success')
+  },
+  onError: () => {
+    showToast('Failed to delete meeting', 'error')
+  }
+})
+
+// Delete multiple meetings mutation
+const deleteMultipleMeetingsMutation = useMutation({
+  mutationFn: (meetingIds: string[]) => {
+    return deleteMultipleMeetings(meetingIds)
+  },
+  onSuccess: (data) => {
+    queryClient.invalidateQueries({ queryKey: ['meetings'] })
+    selectedIds.value.clear()
+    isDeletingMultiple.value = false
+    showToast(data.message, 'success')
+  },
+  onError: () => {
+    isDeletingMultiple.value = false
+    showToast('Failed to delete meetings', 'error')
+  }
+})
+
+// Selection methods
+const toggleSelect = (meetingId: string) => {
+  if (selectedIds.value.has(meetingId)) {
+    selectedIds.value.delete(meetingId)
+  } else {
+    selectedIds.value.add(meetingId)
+  }
+  // Trigger reactivity
+  selectedIds.value = new Set(selectedIds.value)
 }
 
+const selectAllVisible = () => {
+  filteredMeetings.value.forEach((m: MeetingWithDetails) => {
+    selectedIds.value.add(m._id)
+  })
+  selectedIds.value = new Set(selectedIds.value)
+}
+
+const clearSelection = () => {
+  selectedIds.value.clear()
+  selectedIds.value = new Set()
+}
+
+const deleteSelected = () => {
+  const ids = Array.from(selectedIds.value)
+  isDeletingMultiple.value = true
+  deleteMultipleMeetingsMutation.mutate(ids)
+}
+
+// Methods
 const openCreateModal = () => {
   isCreateModalOpen.value = true
 }
@@ -300,21 +537,7 @@ const handleCreateMeeting = async (data: {
   notes?: string
 }) => {
   creatingMeeting.value = true
-  try {
-    await meetingMockAPI.createMeeting({
-      groupId: data.groupId,
-      location: data.location,
-      time: data.time,
-      invited: data.invited
-    })
-    await loadMeetings()
-    closeCreateModal()
-    showToast('Meeting created successfully!', 'success')
-  } catch (error) {
-    showToast('Failed to create meeting', 'error')
-  } finally {
-    creatingMeeting.value = false
-  }
+  createMeetingMutation.mutate(data)
 }
 
 const openMeetingDetail = (meeting: MeetingWithDetails) => {
@@ -327,46 +550,50 @@ const closeDetailModal = () => {
   selectedMeeting.value = null
 }
 
-const handleRespondToMeeting = async (meetingId: string, status: 'accepted' | 'declined') => {
+const handleRespondToMeeting = (meetingId: string, status: 'accepted' | 'declined') => {
   responding.value = true
-  try {
-    await meetingMockAPI.respondToMeeting(meetingId, status)
-    await loadMeetings()
-    // Update selected meeting
-    if (selectedMeeting.value?._id === meetingId) {
-      selectedMeeting.value = meetings.value.find(m => m._id === meetingId) || null
-    }
-    showToast(`You ${status === 'accepted' ? 'accepted' : 'declined'} the meeting`, 'success')
-  } catch (error) {
-    showToast('Failed to respond to meeting', 'error')
-  } finally {
-    responding.value = false
-  }
+  respondToMeetingMutation.mutate({ meetingId, status })
 }
 
-const handleEditMeeting = (meeting: MeetingWithDetails) => {
+const handleEditMeeting = (_meeting: MeetingWithDetails) => {
   showToast('Edit meeting feature coming soon!', 'success')
   closeDetailModal()
 }
 
-const handleDeleteMeeting = async (meeting: MeetingWithDetails) => {
-  if (!confirm(`Are you sure you want to delete this meeting at "${meeting.location}"?`)) {
-    return
-  }
-  
-  try {
-    await meetingMockAPI.deleteMeeting(meeting._id)
-    await loadMeetings()
-    closeDetailModal()
-    showToast('Meeting deleted successfully', 'success')
-  } catch (error) {
-    showToast('Failed to delete meeting', 'error')
+const handleDeleteMeeting = (meeting: MeetingWithDetails) => {
+  meetingToDelete.value = meeting
+  isDeleteModalOpen.value = true
+}
+
+const closeDeleteModal = () => {
+  isDeleteModalOpen.value = false
+  meetingToDelete.value = null
+}
+
+const handleConfirmDelete = () => {
+  if (meetingToDelete.value) {
+    deleteMeetingMutation.mutate(meetingToDelete.value._id)
+    closeDeleteModal()
   }
 }
 
 const clearFilters = () => {
   searchQuery.value = ''
   activeFilter.value = 'all'
+  currentPage.value = 1
+}
+
+const loadMore = () => {
+  if (isLoadingMore.value || !hasMoreMeetings.value) return
+  
+  isLoadingMore.value = true
+  currentPage.value++
+  
+  queryClient.invalidateQueries({ queryKey: ['meetings'] }).then(() => {
+    isLoadingMore.value = false
+  }).catch(() => {
+    isLoadingMore.value = false
+  })
 }
 
 const showToast = (message: string, type: 'success' | 'error' = 'success') => {
@@ -378,9 +605,11 @@ const showToast = (message: string, type: 'success' | 'error' = 'success') => {
   }, 3000)
 }
 
-// Lifecycle
-onMounted(() => {
-  loadMeetings()
+// Watch for filter changes to refetch and clear selection
+watch([activeFilter, searchQuery], () => {
+  currentPage.value = 1
+  refetch()
+  clearSelection()
 })
 </script>
 
@@ -420,6 +649,37 @@ onMounted(() => {
   to {
     opacity: 0;
     transform: translateX(100px);
+  }
+}
+
+/* Slide down transitions */
+.slide-down-enter-active {
+  animation: slideDown 0.3s ease-out;
+}
+
+.slide-down-leave-active {
+  animation: slideUp 0.3s ease-in;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-20px);
   }
 }
 
