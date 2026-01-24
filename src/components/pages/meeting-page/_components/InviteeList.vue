@@ -79,8 +79,9 @@
 
     <!-- Current User Response (if viewing own status) -->
     <div v-if="userResponse !== null && showUserResponse" class="mt-4 pt-4 border-t border-secondary/20">
-      <p class="text-sm text-secondary mb-2">Your response:</p>
-      <div class="flex gap-2">
+      <p v-if="userResponse === 'pending'" class="text-sm text-secondary mb-2">Your response:</p>
+      <p v-else class="text-sm text-secondary mb-2">Change response:</p>
+       <div class="flex gap-2">
         <button
           v-if="userResponse !== 'accepted'"
           @click="$emit('respond', 'accepted')"

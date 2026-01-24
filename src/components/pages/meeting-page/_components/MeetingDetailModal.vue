@@ -31,6 +31,15 @@
 
         <!-- Scrollable Content -->
         <div class="flex-1 overflow-y-auto p-6 space-y-6">
+          <!-- Loading State -->
+          <div v-if="props.loading" class="flex items-center justify-center py-12">
+            <div class="text-center">
+              <i class="pi pi-spin pi-spinner text-accent text-4xl mb-4"></i>
+              <p class="text-secondary">Loading meeting details...</p>
+            </div>
+          </div>
+
+          <template v-else-if="meeting">
           <!-- Status Badge -->
           <div class="flex items-center gap-2">
             <span
@@ -89,16 +98,27 @@
                 </div>
               </div>
             </div>
+
+            <!-- Notes -->
+            <div v-if="meeting.notes" class="flex items-start gap-4">
+              <div class="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center shrink-0">
+                <i class="pi pi-file text-accent text-xl"></i>
+              </div>
+              <div>
+                <p class="text-sm text-secondary">Notes</p>
+                <p class="text-primary">{{ meeting.notes }}</p>
+              </div>
+            </div>
           </div>
 
           <!-- Response Section (for non-creators) -->
-          <div v-if="!isCreator && !isPastMeeting" class="bg-background/50 rounded-xl p-5">
+          <div v-if="!isPastMeeting" class="bg-background/50 rounded-xl p-5">
             <h3 class="font-semibold text-primary mb-4 flex items-center gap-2">
               <i class="pi pi-check-circle text-accent"></i>
               Your Response
             </h3>
             <ResponseButtons
-              :current-response="meeting.userResponse"
+              :current-response="userResponse"
               :loading="responding"
               @respond="handleRespond"
             />
@@ -106,13 +126,14 @@
 
           <!-- Invitee List -->
           <InviteeList
-            :invitees="meeting.invited || []"
-            :user-response="meeting.userResponse"
+            :invitees="meeting.invitedUsers || meeting.invited || []"
+            :user-response="userResponse"
             :show-summary="true"
-            :show-user-response="!isCreator && !isPastMeeting"
+            :show-user-response="!isPastMeeting"
             :loading="responding"
             @respond="handleRespond"
           />
+          </template>
         </div>
 
         <!-- Footer -->
@@ -122,14 +143,6 @@
             Created {{ formatCreatedAt }}
           </div>
           <div class="flex gap-3">
-            <button
-              v-if="isCreator"
-              @click="$emit('edit', meeting)"
-              class="px-4 py-2 bg-background border border-secondary/30 text-secondary rounded-xl font-medium hover:border-accent hover:text-accent transition-colors flex items-center gap-2"
-            >
-              <i class="pi pi-pencil"></i>
-              Edit
-            </button>
             <button
               v-if="isCreator"
               @click="$emit('delete', meeting)"
@@ -152,11 +165,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import type { MeetingWithDetails, User } from '../../../../lib/typings/index.typings'
-import { currentUser } from '../../../../lib/mockData'
 import InviteeList from './InviteeList.vue'
 import ResponseButtons from './ResponseButtons.vue'
+import { useAuthStore } from '@/stores/auth.store'
 
 interface Props {
   isOpen: boolean
@@ -167,6 +180,9 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   loading: false
 })
+
+const authStore = useAuthStore()
+const currentUser = authStore.getUser()
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -179,6 +195,13 @@ const responding = reactive({
   value: false
 })
 
+// Reset responding state when meeting changes or modal closes
+watch(() => props.meeting, (newMeeting) => {
+  if (!newMeeting) {
+    responding.value = false
+  }
+})
+
 // Computed properties
 const groupName = computed(() => {
   return (props.meeting?.groupId as any)?.name || 'Unknown Group'
@@ -186,36 +209,60 @@ const groupName = computed(() => {
 
 const groupAvatar = computed(() => {
   const group = props.meeting?.groupId as any
-  return group?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(groupName.value)}&background=random`
+  if (group?.avatar) return group.avatar
+  return `https://ui-avatars.com/api/?name=${encodeURIComponent(groupName.value)}&background=random`
 })
 
 const creatorName = computed(() => {
-  return (props.meeting?.created_by as any)?.name || 'Unknown'
+  const creator = props.meeting?.created_by as any
+  return creator?.name || 'Unknown'
 })
 
 const creatorAvatar = computed(() => {
-  const creator = props.meeting?. created_by as any
-  return creator?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(creatorName.value)}&background=random`
+  const creator = props.meeting?.created_by as any
+  if (creator?.avatar) return creator.avatar
+  return `https://ui-avatars.com/api/?name=${encodeURIComponent(creatorName.value)}&background=random`
 })
 
 const isCreator = computed(() => {
-  return props.meeting?.isCreator || false
+  // Use API-provided isCreator flag if available, otherwise check against current user
+  if (props.meeting?.isCreator !== undefined) {
+    return props.meeting.isCreator
+  }
+  const creator = props.meeting?.created_by as any
+  return creator?._id === currentUser._id
 })
 
 const isPastMeeting = computed(() => {
   if (!props.meeting) return false
-  return new Date(props.meeting.time.to as string) < new Date()
+  const toDate = new Date(props.meeting.time.to as string).getTime()
+  const now = Date.now()
+  return toDate < now
 })
 
 const statusLabel = computed(() => {
   if (!props.meeting) return ''
-  const fromDate = new Date(props.meeting.time.from as string)
-  const toDate = new Date(props.meeting.time.to as string)
-  const now = new Date()
+  const fromDate = new Date(props.meeting.time.from as string).getTime()
+  const toDate = new Date(props.meeting.time.to as string).getTime()
+  const now = Date.now()
 
   if (fromDate <= now && toDate >= now) return 'Ongoing'
   if (toDate < now) return 'Past'
   return 'Upcoming'
+})
+
+const userResponse = computed(() => {
+  // Use API-provided userResponse if available
+  if (props.meeting?.userResponse) {
+    return props.meeting.userResponse
+  }
+  // Fallback: find from invited list
+  const userInvite = props.meeting?.invited?.find((inv: any) => {
+    const userId = inv.userId 
+    return userId?._id === currentUser._id || userId === currentUser._id
+  })
+  
+  return userInvite?.status || 'pending'
 })
 
 const statusIcon = computed(() => {
@@ -241,9 +288,13 @@ const formattedDate = computed(() => {
   const tomorrow = new Date(today)
   tomorrow.setDate(tomorrow.getDate() + 1)
 
-  if (date.toDateString() === today.toDateString()) {
+  const dateStr = date.toDateString()
+  const todayStr = today.toDateString()
+  const tomorrowStr = tomorrow.toDateString()
+
+  if (dateStr === todayStr) {
     return 'Today'
-  } else if (date.toDateString() === tomorrow.toDateString()) {
+  } else if (dateStr === tomorrowStr) {
     return 'Tomorrow'
   } else {
     return date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
@@ -276,9 +327,10 @@ const duration = computed(() => {
 
 const formatCreatedAt = computed(() => {
   if (!props.meeting?.createdAt) return ''
-  const date = new Date(props.meeting.createdAt as string)
-  const now = new Date()
-  const diffMs = now.getTime() - date.getTime()
+  const createdDate = new Date(props.meeting.createdAt as string)
+  const createdTime = createdDate.getTime()
+  const now = Date.now()
+  const diffMs = now - createdTime
   const diffMins = Math.floor(diffMs / 60000)
   const diffHours = Math.floor(diffMs / 3600000)
   const diffDays = Math.floor(diffMs / 86400000)
@@ -288,7 +340,7 @@ const formatCreatedAt = computed(() => {
   if (diffHours < 24) return `${diffHours} hours ago`
   if (diffDays < 7) return `${diffDays} days ago`
 
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return createdDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 })
 
 // Methods

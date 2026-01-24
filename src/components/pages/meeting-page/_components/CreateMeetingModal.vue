@@ -350,12 +350,7 @@ const durations = [
 ]
 
 const availableMembers = computed(() => {
-  // Filter out current user from members
   return groupMembers.value
-    .filter((member: GroupMemberWithUser) => {
-      const userId = typeof member.user === 'object' ? member.user._id : member.user
-      return userId !== currentUserId
-    })
     .map((member: GroupMemberWithUser) => {
       const user = typeof member.user === 'object' ? member.user : member.user
       return {

@@ -33,7 +33,7 @@
           <img 
             :src="groupAvatar" 
             :alt="groupName"
-            class="w-12 h-12 rounded-xl object-cover ring-2 ring-background flex-shrink-0"
+            class="w-12 h-12 rounded-xl object-cover ring-2 ring-background hrink-0"
           />
           <div class="min-w-0 flex-1">
             <h3 class="font-semibold text-primary group-hover:text-accent transition-colors truncate">
@@ -299,6 +299,7 @@ const remainingCount = computed(() => {
 })
 
 const hasUnread = computed(() => {
+  // Don't show unread indicator for meetings you created
   return props.meeting.userResponse === 'pending' && !isPast.value
 })
 

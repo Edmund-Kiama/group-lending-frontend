@@ -2,7 +2,7 @@
   <div class="flex gap-3">
     <!-- Accept Button -->
     <button
-      v-if="currentResponse !== 'accepted'"
+      v-if="currentResponse === 'pending'"
       @click="$emit('respond', 'accepted')"
       class="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-500 hover:bg-green-600 text-white rounded-xl font-medium transition-all duration-200 hover:shadow-lg hover:shadow-green-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
       :disabled="loading || disableActions"
@@ -16,7 +16,7 @@
 
     <!-- Decline Button -->
     <button
-      v-if="currentResponse !== 'declined'"
+      v-if="currentResponse === 'pending'"
       @click="$emit('respond', 'declined')"
       class="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-medium transition-all duration-200 hover:shadow-lg hover:shadow-red-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
       :disabled="loading || disableActions"
@@ -38,13 +38,7 @@
     >
       <i :class="currentResponse === 'accepted' ? 'pi pi-check-circle' : 'pi pi-times-circle'" class="text-lg"></i>
       <span>{{ currentResponse === 'accepted' ? 'You Accepted' : 'You Declined' }}</span>
-      <button
-        v-if="allowChangeResponse"
-        @click="$emit('change-response')"
-        class="ml-2 text-xs underline hover:no-underline"
-      >
-        Change
-      </button>
+      
     </div>
   </div>
 </template>

@@ -193,11 +193,11 @@ watch(() => props.meeting, (newMeeting) => {
 
 // Computed properties
 const groupName = computed(() => {
-  return (props.meeting?.groupDetails as any)?.name || 'Unknown Group'
+  return (props.meeting?.groupId as any)?.name || 'Unknown Group'
 })
 
 const groupAvatar = computed(() => {
-  const group = props.meeting?.groupDetails as any
+  const group = props.meeting?.groupId as any
   if (group?.avatar) return group.avatar
   return `https://ui-avatars.com/api/?name=${encodeURIComponent(groupName.value)}&background=random`
 })
