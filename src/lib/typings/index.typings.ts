@@ -276,7 +276,7 @@ export interface GroupMeeting {
 // Meeting with populated fields for display
 export interface MeetingWithDetails extends GroupMeeting {
   groupDetails?: Group
-  creatorDetails?: User
+  created_by: User
   invitedUsers?: Array<{
     userId: User
     status: 'pending' | 'accepted' | 'declined'

@@ -213,21 +213,80 @@
                   <i class="pi pi-calendar text-accent"></i>
                 </div>
                 <div>
-                  <p class="font-medium text-primary">{{ meeting.location }}</p>
+                  <div class="flex items-center gap-2">
+                    <p class="font-medium text-primary">{{ meeting.location }}</p>
+                    <!-- Status Tag -->
+                    <span
+                      :class="[
+                        'px-2 py-0.5 text-xs rounded-full font-medium',
+                        meeting.userResponse === 'accepted' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
+                        meeting.userResponse === 'declined' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' :
+                        'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
+                      ]"
+                    >
+                      {{ meeting.userResponse === 'accepted' ? 'Accepted' : 
+                         meeting.userResponse === 'declined' ? 'Declined' : 'Pending' }}
+                    </span>
+                  </div>
                   <p class="text-xs text-secondary">{{ formatMeetingDate(meeting.time.from) }} at {{ formatMeetingTime(meeting.time.from) }}</p>
                 </div>
               </div>
-              <span
-                :class="[
-                  'px-2 py-1 text-xs rounded-full',
-                  getMeetingStatus(meeting.time.from, meeting.time.to) === 'active' ? 'bg-accent/50 text-accent' :
-                  getMeetingStatus(meeting.time.from, meeting.time.to) === 'upcoming' ? 'bg-blue-100 text-blue-600' :
-                  'bg-gray-100 text-gray-600'
-                ]"
-              >
-                {{ getMeetingStatus(meeting.time.from, meeting.time.to) === 'active' ? 'Active' :
-                   getMeetingStatus(meeting.time.from, meeting.time.to) === 'upcoming' ? 'Upcoming' : 'Past' }}
-              </span>
+              <div class="flex items-center gap-2">
+                <!-- Meeting status -->
+                <span
+                  :class="[
+                    'px-2 py-1 text-xs rounded-full',
+                    getMeetingStatus(meeting.time.from, meeting.time.to) === 'active' ? 'bg-accent/50 text-accent' :
+                    getMeetingStatus(meeting.time.from, meeting.time.to) === 'upcoming' ? 'bg-blue-100 text-blue-600' :
+                    'bg-gray-100 text-gray-600'
+                  ]"
+                >
+                  {{ getMeetingStatus(meeting.time.from, meeting.time.to) === 'active' ? 'Active' :
+                     getMeetingStatus(meeting.time.from, meeting.time.to) === 'upcoming' ? 'Upcoming' : 'Past' }}
+                </span>
+                <!-- 3-dot menu for meeting actions -->
+                <div class="relative" v-if="group.isMember">
+                  <button
+                    @click.stop="toggleMeetingMenu(meeting._id)"
+                    class="p-1.5 rounded-full hover:bg-secondary/20 text-secondary transition-colors"
+                  >
+                    <i class="pi pi-ellipsis-v"></i>
+                  </button>
+                  <!-- Dropdown menu -->
+                  <div
+                    v-if="activeMeetingMenu === meeting._id"
+                    class="absolute right-0 top-full mt-1 w-48 bg-popover border border-muted rounded-lg shadow-lg py-1 z-10"
+                  >
+                    <button
+                      @click="handleViewMeetingDetails(meeting)"
+                      class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-muted flex items-center gap-2"
+                    >
+                      <i class="pi pi-eye text-accent"></i>
+                      View Details
+                    </button>
+                    <button
+                     
+                      @click.stop="handleMeetingRespond(meeting._id, 'accepted')"
+                      :disabled="meetingRespondingId === meeting._id && meetingRespondingAction === 'accept'"
+                      class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-muted flex items-center gap-2 disabled:opacity-50"
+                    >
+                      <i v-if="meetingRespondingId === meeting._id && meetingRespondingAction === 'accept'" class="pi pi-spin pi-spinner text-green-500"></i>
+                      <i v-else class="pi pi-check text-green-500"></i>
+                      {{ meetingRespondingId === meeting._id && meetingRespondingAction === 'accept' ? 'Accepting...' : 'Accept' }}
+                    </button>
+                    <button
+                     
+                      @click.stop="handleMeetingRespond(meeting._id, 'declined')"
+                      :disabled="meetingRespondingId === meeting._id && meetingRespondingAction === 'decline'"
+                      class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-muted flex items-center gap-2 disabled:opacity-50"
+                    >
+                      <i v-if="meetingRespondingId === meeting._id && meetingRespondingAction === 'decline'" class="pi pi-spin pi-spinner text-red-500"></i>
+                      <i v-else class="pi pi-times text-red-500"></i>
+                      {{ meetingRespondingId === meeting._id && meetingRespondingAction === 'decline' ? 'Declining...' : 'Decline' }}
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -456,6 +515,15 @@
         @end-election="handleEndElectionFromDetail"
       />
 
+      <!-- Meeting Detail Modal -->
+      <MeetingDetailModal
+        :is-open="showMeetingDetailModal"
+        :meeting="selectedMeetingForDetail"
+        :loading="meetingDetailLoading"
+        @close="closeMeetingDetailModal"
+        @respond="handleMeetingRespond"
+      />
+
       <!-- Toast Notification -->
       <Transition name="toast">
         <div 
@@ -492,14 +560,21 @@ import { useEndElectionMutation } from '../../../lib/apis/election/end-election.
 import { useCastVoteMutation } from '../../../lib/apis/vote/cast-vote.api'
 import { useElectionById, fetchElectionById } from '../../../lib/apis/election/get-election-by-id.api'
 import { useVotesByElection, fetchVotesByElection } from '../../../lib/apis/vote/get-votes-by-election.api'
+import { useMeetingResponseMutation } from '../../../lib/apis/meeting/meeting-response.api'
+import { useMeetingById, fetchMeetingById } from '../../../lib/apis/meeting/list-meeting-by-id.api'
+import type { MeetingWithDetails } from '../../../lib/typings/index.typings'
 import CreatePositionModal from './_components/CreatePositionModal.vue'
 import NominateCandidateModal from './_components/NominateCandidateModal.vue'
 import EndElectionModal from './_components/EndElectionModal.vue'
 import VoteModal from './_components/VoteModal.vue'
 import ElectionDetailModal from '../election-page/_components/ElectionDetailModal.vue'
+import MeetingDetailModal from './_components/MeetingDetailModal.vue'
+import { useAuthStore } from '@/stores/auth.store'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
+const currentUser = authStore.getUser()
 
 const showDeleteModal = ref(false)
 const showLeaveModal = ref(false)
@@ -514,6 +589,12 @@ const showVoteModal = ref(false)
 const selectedElectionForVote = ref<{ id: string; name: string } | null>(null)
 const showElectionDetailModal = ref(false)
 const selectedElectionForDetail = ref<ElectionWithDetails | null>(null)
+const showMeetingDetailModal = ref(false)
+const selectedMeetingForDetail = ref<MeetingWithDetails | null>(null)
+const activeMeetingMenu = ref<string | null>(null)
+const meetingRespondingId = ref<string | null>(null)
+const meetingRespondingAction = ref<'accept' | 'decline' | null>(null)
+const meetingDetailLoading = ref(false)
 
 // Get group ID from route params
 const groupId = computed(() => route.params.groupId as string)
@@ -556,13 +637,29 @@ const endElectionMutation = useEndElectionMutation()
 // Cast vote mutation
 const castVoteMutation = useCastVoteMutation()
 
+// Meeting response mutation
+const meetingResponseMutation = useMeetingResponseMutation()
+
 // Current nomination election ID - updates when election is selected
 const currentNominationElectionId = ref('')
 const queryClient = useQueryClient()
 
-// Filter meetings for this group
+// Filter meetings for this group and add userResponse
 const groupMeetings = computed(() => {
-  return (meetings.value || []).slice(0, 3) // Show up to 3 meetings
+  const rawMeetings = (meetings.value || []).slice(0, 3)
+
+  return rawMeetings.map((meeting: any) => {
+
+    const userInvite = meeting.invited?.find((inv: any) => {
+
+      return inv.userId?._id === currentUser._id
+    })
+
+    return {
+      ...meeting,
+      userResponse: userInvite?.status || "pending",
+    }
+  })
 })
 
 // Elections for this group (already filtered by API)
@@ -849,6 +946,62 @@ const closeElectionDetailModal = () => {
   selectedElectionForDetail.value = null
 }
 
+// Toggle meeting menu
+const toggleMeetingMenu = (meetingId: string) => {
+  activeMeetingMenu.value = activeMeetingMenu.value === meetingId ? null : meetingId
+}
+
+// Handle view meeting details - fetch fresh data from API
+const handleViewMeetingDetails = async (meeting: any) => {
+  activeMeetingMenu.value = null
+  const meetingId = meeting._id
+  
+  // Fetch fresh meeting data from API
+  meetingDetailLoading.value = true
+  try {
+    const freshMeeting = await fetchMeetingById(meetingId)
+    selectedMeetingForDetail.value = freshMeeting
+    showMeetingDetailModal.value = true
+  } catch (err) {
+    console.error('Error fetching meeting details:', err)
+    // Fallback to local data if API fails
+    selectedMeetingForDetail.value = meeting
+    showMeetingDetailModal.value = true
+    showToast('Failed to load full meeting details', 'error')
+  } finally {
+    meetingDetailLoading.value = false
+  }
+}
+
+// Handle meeting response (accept/decline)
+const handleMeetingRespond = async (meetingId: string, status: 'accepted' | 'declined') => {
+  meetingRespondingId.value = meetingId
+  meetingRespondingAction.value = status === 'accepted' ? 'accept' : 'decline'
+  try {
+    await meetingResponseMutation.mutateAsync({ meetingId, status })
+    showMeetingDetailModal.value = false
+    selectedMeetingForDetail.value = null
+    // Close menu after successful response
+    activeMeetingMenu.value = null
+    showToast(status === 'accepted' ? 'Meeting invitation accepted!' : 'Meeting invitation declined', 'success')
+    // Invalidate meetings query to refresh the UI
+    queryClient.invalidateQueries({ queryKey: ['meetings', 'group', groupId.value] })
+  } catch (err) {
+    console.error('Error responding to meeting:', err)
+    showToast('Failed to respond to meeting', 'error')
+    // Keep menu open on error so user can retry
+  } finally {
+    meetingRespondingId.value = null
+    meetingRespondingAction.value = null
+  }
+}
+
+// Close meeting detail modal
+const closeMeetingDetailModal = () => {
+  showMeetingDetailModal.value = false
+  selectedMeetingForDetail.value = null
+}
+
 // Handle vote from election detail modal
 const handleVoteFromDetail = (data: { positionId: string; candidates: any[] }) => {
   const election = selectedElectionForDetail.value
@@ -921,6 +1074,7 @@ const handleVoteSubmit = async (data: { electionId: string; votes: { positionId:
 // Close menus when clicking outside
 const closeMenus = () => {
   activeElectionMenu.value = null
+  activeMeetingMenu.value = null
 }
 
 // State for storing fetched nomination data (overrides hook data)
