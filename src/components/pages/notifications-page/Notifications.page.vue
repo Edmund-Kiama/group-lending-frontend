@@ -12,22 +12,77 @@
           v-model:search-query="searchQuery"
           :filter-tabs="filterTabs"
           :unread-count="unreadCount"
+          :loading="isLoading"
           @mark-all-as-read="markAllAsRead"
         />
       </div>
 
+      <!-- Selection Toolbar -->
+      <Transition name="slide-down">
+        <div 
+          v-if="selectedIds.size > 0" 
+          class="px-6 py-3 bg-accent/10 border-y border-accent/20 mb-4 sticky top-0 z-40"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-4">
+              <span class="text-sm font-medium text-primary">
+                {{ selectedIds.size }} selected
+              </span>
+              <button 
+                @click="selectAllVisible"
+                class="text-sm text-secondary hover:text-primary transition-colors"
+              >
+                Select All Visible
+              </button>
+              <button 
+                @click="clearSelection"
+                class="text-sm text-secondary hover:text-primary transition-colors"
+              >
+                Clear Selection
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button 
+                @click="markSelectedAsRead"
+                class="px-3 py-1.5 text-sm rounded-lg bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-900/30 dark:text-green-400 transition-colors"
+              >
+                <i class="pi pi-envelope-open mr-1"></i>
+                Mark as Read
+              </button>
+              <button 
+                @click="markSelectedAsUnread"
+                class="px-3 py-1.5 text-sm rounded-lg bg-yellow-100 text-yellow-700 hover:bg-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-400 transition-colors"
+              >
+                <i class="pi pi-envelope mr-1"></i>
+                Mark as Unread
+              </button>
+              <button 
+                @click="deleteSelected"
+                class="px-3 py-1.5 text-sm rounded-lg bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 transition-colors"
+              >
+                <i class="pi pi-trash mr-1"></i>
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
       <!-- Notifications List -->
       <div class="px-6 pb-8">
         <NotificationList
-          :loading="loading"
+          :loading="isLoading"
           :notifications="filteredNotifications"
           :has-more="hasMoreNotifications"
           :search-query="searchQuery"
-          :load-more-loading="loadMoreLoading"
+          :load-more-loading="isLoadingMore"
+          :selected-ids="selectedIds"
           @item-click="handleNotificationClick"
           @toggle-read="toggleReadStatus"
           @delete="deleteNotification"
           @load-more="loadMore"
+          @toggle-select="toggleSelect"
+          @toggle-select-all="toggleSelectAll"
         />
       </div>
 
@@ -47,116 +102,35 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted } from 'vue'
+import { ref, computed, reactive, watch, onMounted } from 'vue'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
+import { 
+  useUserNotifications, 
+  markAllAsRead as markAllAsReadApi, 
+  toggleNotificationReadStatus, 
+  deleteNotification as deleteNotificationApi,
+  deleteMultipleNotifications,
+  toggleMultipleNotificationsReadStatus
+} from '../../../lib/apis/notification/get-user-notifications.api'
 import type { Notification } from '../../../lib/typings/index.typings'
-import { currentUser } from '../../../lib/mockData'
+import type { NotificationFilters as NotificationFiltersTypes } from '../../../lib/apis/notification/get-user-notifications.api'
 
 // Import components
 import NotificationHeader from './_components/NotificationHeader.vue'
 import NotificationFilters from './_components/NotificationFilters.vue'
 import NotificationList from './_components/NotificationList.vue'
 
-// Mock data based on backend notification model
-const mockNotifications: Notification[] = [
-  {
-    _id: '1',
-    userId: currentUser._id,
-    type: 'GROUP_INVITE_CREATED',
-    message: 'John Doe has invited you to join "Investment Club" group',
-    metadata: { groupId: 'group1', inviteId: 'invite1' },
-    isRead: false,
-    createdAt: new Date(Date.now() - 1000 * 60 * 5).toISOString() // 5 minutes ago
-  },
-  {
-    _id: '2',
-    userId: currentUser._id,
-    type: 'GROUP_MEETING_INVITATION',
-    message: 'You are invited to "Weekly Planning Meeting" scheduled for tomorrow at 10:00 AM',
-    metadata: { groupId: 'group2', meetingId: 'meeting1' },
-    isRead: false,
-    createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString() // 30 minutes ago
-  },
-  {
-    _id: '3',
-    userId: currentUser._id,
-    type: 'GROUP_MEMBER_ADDED',
-    message: 'Sarah Smith joined your group "Tech Enthusiasts"',
-    metadata: { groupId: 'group3' },
-    isRead: true,
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString() // 2 hours ago
-  },
-  {
-    _id: '4',
-    userId: currentUser._id,
-    type: 'ELECTION_CREATED',
-    message: 'A new election for "President" position has been created in "Tech Enthusiasts"',
-    metadata: { groupId: 'group3', electionId: 'election1', positionId: 'position1' },
-    isRead: false,
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString() // 5 hours ago
-  },
-  {
-    _id: '5',
-    userId: currentUser._id,
-    type: 'CANDIDATE_NOMINATED',
-    message: 'You have been nominated for "Secretary" position in "Investment Club"',
-    metadata: { groupId: 'group1', electionId: 'election2', positionId: 'position2' },
-    isRead: true,
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString() // 1 day ago
-  },
-  {
-    _id: '6',
-    userId: currentUser._id,
-    type: 'GROUP_MEETING_CREATED',
-    message: 'New meeting "Q1 Review" has been scheduled for Friday at 2:00 PM',
-    metadata: { groupId: 'group1', meetingId: 'meeting2' },
-    isRead: true,
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString() // 2 days ago
-  },
-  {
-    _id: '7',
-    userId: currentUser._id,
-    type: 'GROUP_INVITE_ACCEPTED',
-    message: 'Mike Johnson accepted your invitation to join "Investment Club"',
-    metadata: { groupId: 'group1', inviteId: 'invite2' },
-    isRead: true,
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 72).toISOString() // 3 days ago
-  },
-  {
-    _id: '8',
-    userId: currentUser._id,
-    type: 'POSITION_CREATED',
-    message: 'New position "Treasurer" has been added for election in "Tech Enthusiasts"',
-    metadata: { groupId: 'group3', positionId: 'position3' },
-    isRead: true,
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 96).toISOString() // 4 days ago
-  },
-  {
-    _id: '9',
-    userId: currentUser._id,
-    type: 'GROUP_CREATED',
-    message: 'You successfully created the group "Book Club"',
-    metadata: { groupId: 'group4' },
-    isRead: true,
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 120).toISOString() // 5 days ago
-  },
-  {
-    _id: '10',
-    userId: currentUser._id,
-    type: 'GROUP_INVITE_DECLINED',
-    message: 'Emily Brown declined your invitation to join "Investment Club"',
-    metadata: { groupId: 'group1', inviteId: 'invite3' },
-    isRead: true,
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 144).toISOString() // 6 days ago
-  }
-]
+// Query Client
+const queryClient = useQueryClient()
 
 // State
-const loading = ref(false)
-const loadMoreLoading = ref(false)
-const notifications = ref<Notification[]>([...mockNotifications])
 const searchQuery = ref('')
 const activeFilter = ref('all')
-const hasMoreNotifications = ref(false)
+const currentPage = ref(1)
+const notificationsPerPage = 20
+
+// Selection state
+const selectedIds = ref<Set<string>>(new Set())
 
 // Toast
 const toast = reactive({
@@ -165,70 +139,219 @@ const toast = reactive({
   type: 'success' as 'success' | 'error'
 })
 
-// Filter tabs
-const filterTabs = computed(() => [
-  { id: 'all', label: 'All', icon: 'pi pi-list', count: notifications.value.length },
-  { id: 'unread', label: 'Unread', icon: 'pi pi-envelope', count: unreadCount.value },
-  { id: 'group', label: 'Groups', icon: 'pi pi-users', count: groupCount.value },
-  { id: 'meeting', label: 'Meetings', icon: 'pi pi-calendar', count: meetingCount.value },
-  { id: 'election', label: 'Elections', icon: 'pi pi-vote', count: electionCount.value },
-  { id: 'system', label: 'System', icon: 'pi pi-cog', count: systemCount.value }
-])
+// Get current filter params
+function getCurrentFilters(): NotificationFiltersTypes {
+  const f: NotificationFiltersTypes = {
+    page: currentPage.value,
+    limit: notificationsPerPage
+  }
 
-// Computed counts
-const unreadCount = computed(() => notifications.value.filter(n => !n.isRead).length)
-const groupCount = computed(() => notifications.value.filter(n => n.type.startsWith('GROUP')).length)
-const meetingCount = computed(() => notifications.value.filter(n => n.type.startsWith('GROUP_MEETING')).length)
-const electionCount = computed(() => notifications.value.filter(n => 
-  n.type.startsWith('POSITION') || n.type.startsWith('ELECTION') || n.type === 'CANDIDATE_NOMINATED'
-).length)
-const systemCount = computed(() => notifications.value.filter(n => 
-  n.type === 'USER_CREATION' || n.type === 'ADMIN_CREATION'
-).length)
+  if (searchQuery.value) {
+    f.search = searchQuery.value
+  }
+
+  switch (activeFilter.value) {
+    case 'unread':
+      f.isRead = false
+      break
+    case 'group':
+      f.type = 'GROUP_CREATED,GROUP_MEMBER_ADDED,GROUP_INVITE_CREATED,GROUP_INVITE_DECLINED,GROUP_INVITE_ACCEPTED'
+      break
+    case 'meeting':
+      f.type = 'GROUP_MEETING_CREATED,GROUP_MEETING_INVITATION,GROUP_MEETING_ACCEPTED,GROUP_MEETING_DECLINED'
+      break
+    case 'election':
+      f.type = 'POSITION_CREATED,POSITION_DELETED,ELECTION_CREATED,ELECTION_DELETED,CANDIDATE_NOMINATED'
+      break
+    case 'system':
+      f.type = 'USER_CREATION,ADMIN_CREATION'
+      break
+  }
+
+  return f
+}
+
+// Fetch notifications with reactive filters
+const { 
+  data: responseData, 
+  isLoading,
+  refetch
+} = useUserNotifications(() => getCurrentFilters())
+
+// Fetch counts
+const countsData = computed(() => {
+  const data = responseData.value as any
+  return data?.counts || {}
+})
+
+// Notifications list
+const notifications = computed(() => {
+  const data = responseData.value as any
+  return data?.data || []
+})
+
+// Total count
+const totalCount = computed(() => {
+  return countsData.value?.total || 0
+})
+
+// Has more
+const hasMoreNotifications = computed(() => {
+  const loaded = (currentPage.value - 1) * notificationsPerPage + notifications.value.length
+  return loaded < totalCount.value
+})
+
+const isLoadingMore = ref(false)
+
+// Filter tabs
+const filterTabs = computed(() => {
+  const c = countsData.value as any
+  return [
+    { id: 'all', label: 'All', icon: 'pi pi-list', count: c.total || 0 },
+    { id: 'unread', label: 'Unread', icon: 'pi pi-envelope', count: c.unread || 0 },
+    { id: 'group', label: 'Groups', icon: 'pi pi-users', count: c.group || 0 },
+    { id: 'meeting', label: 'Meetings', icon: 'pi pi-calendar', count: c.meeting || 0 },
+    { id: 'election', label: 'Elections', icon: 'pi pi-vote', count: c.election || 0 },
+    { id: 'system', label: 'System', icon: 'pi pi-cog', count: c.system || 0 }
+  ]
+})
+
+// Unread count
+const unreadCount = computed(() => {
+  const counts = countsData.value as any
+  return counts?.unread || 0
+})
 
 // Filtered notifications
 const filteredNotifications = computed(() => {
   let result = [...notifications.value]
 
-  // Apply search filter
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase()
     result = result.filter(n => 
-      n.message.toLowerCase().indexOf(query) !== -1 ||
-      n.type.toLowerCase().indexOf(query) !== -1
+      n.message.toLowerCase().indexOf(query) >= 0 ||
+      n.type.toLowerCase().indexOf(query) >= 0
     )
   }
 
-  // Apply category filter
-  switch (activeFilter.value) {
-    case 'unread':
-      result = result.filter(n => !n.isRead)
-      break
-    case 'group':
-      result = result.filter(n => n.type.startsWith('GROUP'))
-      break
-    case 'meeting':
-      result = result.filter(n => n.type.startsWith('GROUP_MEETING'))
-      break
-    case 'election':
-      result = result.filter(n => 
-        n.type.startsWith('POSITION') || n.type.startsWith('ELECTION') || n.type === 'CANDIDATE_NOMINATED'
-      )
-      break
-    case 'system':
-      result = result.filter(n => n.type === 'USER_CREATION' || n.type === 'ADMIN_CREATION')
-      break
-  }
-
-  // Sort by date (newest first)
   result.sort((a, b) => {
-    const dateA = new Date(a.createdAt || 0).getTime()
-    const dateB = new Date(b.createdAt || 0).getTime()
+    const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0
+    const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0
     return dateB - dateA
   })
 
   return result
 })
+
+// Toggle read status mutation
+const toggleReadStatusMutation = useMutation({
+  mutationFn: (notificationId: string) => {
+    return toggleNotificationReadStatus(notificationId)
+  },
+  onSuccess: (data) => {
+    queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    const message = data.data.isRead 
+      ? 'Notification marked as read' 
+      : 'Notification marked as unread'
+    showToast(message, 'success')
+  },
+  onError: () => {
+    showToast('Failed to update notification', 'error')
+  }
+})
+
+// Delete notification mutation
+const deleteNotificationMutation = useMutation({
+  mutationFn: (notificationId: string) => {
+    return deleteNotificationApi(notificationId)
+  },
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    showToast('Notification deleted', 'success')
+  },
+  onError: () => {
+    showToast('Failed to delete notification', 'error')
+  }
+})
+
+// Bulk delete mutation
+const deleteMultipleMutation = useMutation({
+  mutationFn: (notificationIds: string[]) => {
+    return deleteMultipleNotifications(notificationIds)
+  },
+  onSuccess: (data) => {
+    queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    selectedIds.value.clear()
+    showToast(data.message, 'success')
+  },
+  onError: () => {
+    showToast('Failed to delete notifications', 'error')
+  }
+})
+
+// Bulk toggle read status mutation
+const toggleMultipleMutation = useMutation({
+  mutationFn: ({ notificationIds, isRead }: { notificationIds: string[]; isRead: boolean }) => {
+    return toggleMultipleNotificationsReadStatus(notificationIds, isRead)
+  },
+  onSuccess: (data) => {
+    queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    selectedIds.value.clear()
+    showToast(data.message, 'success')
+  },
+  onError: () => {
+    showToast('Failed to update notifications', 'error')
+  }
+})
+
+// Selection actions
+const toggleSelect = (id: string) => {
+  if (selectedIds.value.has(id)) {
+    selectedIds.value.delete(id)
+  } else {
+    selectedIds.value.add(id)
+  }
+  // Trigger reactivity
+  selectedIds.value = new Set(selectedIds.value)
+}
+
+const toggleSelectAll = () => {
+  if (selectedIds.value.size === filteredNotifications.value.length) {
+    selectedIds.value.clear()
+  } else {
+    filteredNotifications.value.forEach(n => {
+      selectedIds.value.add(n._id)
+    })
+  }
+  selectedIds.value = new Set(selectedIds.value)
+}
+
+const selectAllVisible = () => {
+  filteredNotifications.value.forEach(n => {
+    selectedIds.value.add(n._id)
+  })
+  selectedIds.value = new Set(selectedIds.value)
+}
+
+const clearSelection = () => {
+  selectedIds.value.clear()
+  selectedIds.value = new Set()
+}
+
+const markSelectedAsRead = () => {
+  const ids = Array.from(selectedIds.value)
+  toggleMultipleMutation.mutate({ notificationIds: ids, isRead: true })
+}
+
+const markSelectedAsUnread = () => {
+  const ids = Array.from(selectedIds.value)
+  toggleMultipleMutation.mutate({ notificationIds: ids, isRead: false })
+}
+
+const deleteSelected = () => {
+  const ids = Array.from(selectedIds.value)
+  deleteMultipleMutation.mutate(ids)
+}
 
 // Actions
 const handleNotificationClick = (notification: Notification) => {
@@ -238,37 +361,37 @@ const handleNotificationClick = (notification: Notification) => {
 }
 
 const toggleReadStatus = (notification: Notification) => {
-  notification.isRead = !notification.isRead
-  showToast(
-    notification.isRead ? 'Notification marked as read' : 'Notification marked as unread',
-    'success'
-  )
+  toggleReadStatusMutation.mutate(notification._id)
 }
 
 const markAllAsRead = () => {
-  notifications.value.forEach(n => n.isRead = true)
-  showToast('All notifications marked as read', 'success')
+  markAllAsReadApi()
+    .then(() => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] })
+      showToast('All notifications marked as read', 'success')
+    })
+    .catch(() => {
+      showToast('Failed to mark all notifications as read', 'error')
+    })
 }
 
-const deleteNotification = (id: string) => {
-  const index = notifications.value.findIndex(n => n._id === id)
-  if (index > -1) {
-    notifications.value.splice(index, 1)
-    showToast('Notification deleted', 'success')
-  }
+const deleteNotification = (_id: string) => {
+  deleteNotificationMutation.mutate(_id)
 }
 
 const loadMore = () => {
-  // Simulate loading more notifications
-  loadMoreLoading.value = true
-  setTimeout(() => {
-    loadMoreLoading.value = false
-    hasMoreNotifications.value = false
-    showToast('No more notifications to load', 'success')
-  }, 1000)
+  if (isLoadingMore.value || !hasMoreNotifications.value) return
+  
+  isLoadingMore.value = true
+  currentPage.value++
+  
+  queryClient.invalidateQueries({ queryKey: ['notifications', 'user'] }).then(() => {
+    isLoadingMore.value = false
+  }).catch(() => {
+    isLoadingMore.value = false
+  })
 }
 
-// Show toast notification
 const showToast = (message: string, type: 'success' | 'error' = 'success') => {
   toast.message = message
   toast.type = type
@@ -278,25 +401,25 @@ const showToast = (message: string, type: 'success' | 'error' = 'success') => {
   }, 3000)
 }
 
-// Lifecycle
+// Watch for filter changes to refetch
+watch([activeFilter, searchQuery], () => {
+  currentPage.value = 1
+  refetch()
+  clearSelection()
+})
+
 onMounted(() => {
-  // Simulate initial loading
-  loading.value = true
-  setTimeout(() => {
-    loading.value = false
-  }, 500)
+  // Initial data fetch is handled by useQuery
 })
 </script>
 
 <style scoped>
-/* Smooth animations */
 * {
   transition-property: background-color, border-color, color;
   transition-duration: 150ms;
   transition-timing-function: ease-in-out;
 }
 
-/* Toast transition */
 .toast-enter-active,
 .toast-leave-active {
   transition: all 0.3s ease;
@@ -308,12 +431,21 @@ onMounted(() => {
   transform: translateY(20px);
 }
 
-/* Notification hover effect */
+.slide-down-enter-active,
+.slide-down-leave-active {
+  transition: all 0.3s ease;
+}
+
+.slide-down-enter-from,
+.slide-down-leave-to {
+  opacity: 0;
+  transform: translateY(-20px);
+}
+
 :deep(.group:hover) {
   transform: translateY(-2px);
 }
 
-/* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 8px;
 }

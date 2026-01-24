@@ -7,6 +7,21 @@
     @click="emit('click', notification)"
   >
     <div class="flex items-start gap-4">
+      <!-- Selection Checkbox -->
+      <div 
+        class="shrink-0 mt-1"
+        @click.stop
+      >
+        <label class="flex items-center cursor-pointer select-none">
+          <input 
+            type="checkbox" 
+            :checked="isSelected"
+            @change="emit('toggleSelect', notification._id)"
+            class="w-5 h-5 rounded border-secondary/30 text-accent focus:ring-accent cursor-pointer bg-background"
+          />
+        </label>
+      </div>
+
       <!-- Icon -->
       <div 
         class="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-110"
@@ -30,7 +45,7 @@
           <!-- Unread indicator -->
           <div 
             v-if="!notification.isRead"
-            class="w-3 h-3 rounded-full bg-accent flex-shrink-0 mt-1"
+            class="w-3 h-3 rounded-full bg-accent shrink-0 mt-1"
           ></div>
         </div>
 
@@ -53,10 +68,11 @@
       <div class="flex flex-col gap-2">
         <button 
           @click.stop="emit('toggleRead', notification)"
-          class="p-2 rounded-lg text-secondary hover:bg-background hover:text-accent transition-colors"
+          class="p-2 rounded-lg text-secondary hover:bg-background transition-colors"
+          :class="{ 'hover:text-accent': notification.isRead, 'hover:text-success': !notification.isRead }"
           :title="notification.isRead ? 'Mark as unread' : 'Mark as read'"
         >
-          <i :class="notification.isRead ? 'pi pi-circle' : 'pi pi-check-circle'"></i>
+          <i :class="notification.isRead ? 'pi pi-envelope' : 'pi pi-inbox'"></i>
         </button>
         <button 
           @click.stop="emit('delete', notification._id)"
@@ -76,14 +92,18 @@ import type { Notification } from '../../../../lib/typings/index.typings'
 
 interface Props {
   notification: Notification
+  isSelected?: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  isSelected: false
+})
 
 const emit = defineEmits<{
   (e: 'click', notification: Notification): void
   (e: 'toggleRead', notification: Notification): void
   (e: 'delete', id: string): void
+  (e: 'toggleSelect', id: string): void
 }>()
 
 // Notification icon mapping

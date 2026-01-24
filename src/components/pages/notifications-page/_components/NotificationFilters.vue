@@ -5,24 +5,33 @@
     <div class="pb-4">
       <div class="flex flex-wrap gap-2 bg-surface rounded-xl p-2 shadow-sm border border-secondary/20">
         <button
-          v-for="tab in filterTabs"
-          :key="tab.id"
-          @click="emit('update:activeFilter', tab.id)"
-          class="px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200"
-          :class="activeFilter === tab.id 
-            ? 'bg-accent text-primary' 
-            : 'text-secondary hover:bg-background hover:text-primary'"
-        >
-          <i :class="[tab.icon, 'mr-2']"></i>
-          {{ tab.label }}
-          <span 
-            v-if="tab.count > 0"
-            class="ml-2 px-2 py-0.5 rounded-full text-xs"
-            :class="activeFilter === tab.id ? 'bg-primary text-accent' : 'bg-secondary/20 text-secondary'"
-          >
-            {{ tab.count }}
-          </span>
-        </button>
+  v-for="tab in filterTabs"
+  :key="tab.id"
+  @click="emit('update:activeFilter', tab.id)"
+  class="px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center"
+  :class="activeFilter === tab.id 
+    ? 'bg-accent text-primary' 
+    : 'text-secondary hover:bg-background hover:text-primary'"
+>
+  <i :class="[tab.icon, 'mr-2']"></i>
+  {{ tab.label }}
+
+  <!-- Stable badge container -->
+  <span
+    class="ml-2 w-6 h-5 flex items-center justify-center rounded-full text-xs"
+    :class="activeFilter === tab.id 
+      ? 'bg-primary text-accent' 
+      : 'bg-secondary/20 text-secondary'"
+  >
+    <template v-if="loading">
+      <i class="pi pi-spin pi-spinner text-[10px]"></i>
+    </template>
+    <template v-else-if="tab.count > 0">
+      {{ tab.count }}
+    </template>
+  </span>
+</button>
+
       </div>
     </div>
 
@@ -65,14 +74,18 @@ interface Props {
   searchQuery: string
   filterTabs: FilterTab[]
   unreadCount: number
+  loading: any
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 
 const emit = defineEmits<{
   (e: 'update:activeFilter', value: string): void
   (e: 'update:searchQuery', value: string): void
   (e: 'markAllAsRead'): void
 }>()
+
+
+console.log(props.filterTabs)
 </script>
 

@@ -16,13 +16,31 @@
 
     <!-- Notification Items -->
     <template v-else>
+      <!-- Select All Checkbox -->
+      <div class="flex items-center gap-3 mb-2">
+        <label class="flex items-center gap-2 cursor-pointer select-none">
+          <input 
+            type="checkbox" 
+            :checked="allVisibleSelected"
+            :indeterminate="someSelected"
+            @change="emit('toggleSelectAll')"
+            class="w-5 h-5 rounded border-secondary/30 text-accent focus:ring-accent"
+          />
+          <span class="text-sm text-secondary">
+            {{ allVisibleSelected ? 'Deselect All' : 'Select All' }}
+          </span>
+        </label>
+      </div>
+
       <NotificationItem
         v-for="notification in notifications"
         :key="notification._id"
         :notification="notification"
+        :is-selected="selectedIds.has(notification._id)"
         @click="emit('itemClick', notification)"
         @toggleRead="emit('toggleRead', $event)"
         @delete="emit('delete', $event)"
+        @toggleSelect="emit('toggleSelect', $event)"
       />
     </template>
 
@@ -36,6 +54,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { Notification } from '../../../../lib/typings/index.typings'
 import NotificationItem from './NotificationItem.vue'
 import NotificationLoadMore from './NotificationLoadMore.vue'
@@ -46,9 +65,10 @@ interface Props {
   hasMore: boolean
   searchQuery?: string
   loadMoreLoading?: boolean
+  selectedIds: Set<string>
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   searchQuery: '',
   loadMoreLoading: false
 })
@@ -58,6 +78,19 @@ const emit = defineEmits<{
   (e: 'toggleRead', notification: Notification): void
   (e: 'delete', id: string): void
   (e: 'loadMore'): void
+  (e: 'toggleSelect', id: string): void
+  (e: 'toggleSelectAll'): void
 }>()
+
+// Computed properties for checkbox state
+const allVisibleSelected = computed(() => {
+  return props.notifications.length > 0 && 
+    props.notifications.every(n => props.selectedIds.has(n._id))
+})
+
+const someSelected = computed(() => {
+  return props.notifications.some(n => props.selectedIds.has(n._id)) && 
+    !allVisibleSelected.value
+})
 </script>
 
