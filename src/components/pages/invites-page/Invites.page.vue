@@ -8,7 +8,6 @@
         :incoming-count="incomingCount"
         :outgoing-count="outgoingCount"
         :loading="isLoading"
-        @create-invite="openCreateModal"
       />
 
       <!-- Filters Section -->
@@ -25,6 +24,45 @@
           @clear-filters="clearFilters"
           :loading="isLoading" />
       </div>
+
+      <!-- Selection Toolbar -->
+      <Transition name="slide-down">
+        <div 
+          v-if="selectedIds.size > 0" 
+          class="px-6 py-3 bg-accent/10 border-y border-accent/20 mb-4 shrink-0"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-4">
+              <span class="text-sm font-medium text-primary">
+                {{ selectedIds.size }} selected
+              </span>
+              <button 
+                @click="selectAllVisible"
+                class="text-sm text-secondary hover:text-primary transition-colors"
+              >
+                Select All Visible
+              </button>
+              <button 
+                @click="clearSelection"
+                class="text-sm text-secondary hover:text-primary transition-colors"
+              >
+                Clear Selection
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button 
+                v-if="canCancelSelected"
+                @click="openCancelSelectedModal"
+                class="px-3 py-1.5 text-sm rounded-lg bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 transition-colors"
+                :disabled="isCancellingMultiple"
+              >
+                <i class="pi pi-times-circle mr-1"></i>
+                {{ isCancellingMultiple ? 'Cancelling...' : 'Cancel Selected' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
 
       <!-- Invites Content -->
       <div class="flex-1 overflow-y-auto p-6">
@@ -44,11 +82,16 @@
               v-for="invite in filteredInvites"
               :key="invite._id"
               :invite="invite"
+              :is-selected="selectedIds.has(invite._id)"
+              :show-selection="true"
+              :current-user-id="currentUserId"
               :show-action-button="true"
               action-label="View Details"
               action-icon="pi pi-eye"
               @click="openInviteDetail"
               @action="openInviteDetail"
+              @cancel="handleCancelInvite"
+              @toggle-select="toggleSelect"
             />
           </div>
 
@@ -58,13 +101,30 @@
               v-for="invite in filteredInvites"
               :key="invite._id"
               :invite="invite"
+              :is-selected="selectedIds.has(invite._id)"
+              :show-selection="true"
+              :current-user-id="currentUserId"
               :show-action-button="true"
               action-label="View Details"
               action-icon="pi pi-eye"
               @click="openInviteDetail"
               @action="openInviteDetail"
-           
+              @cancel="handleCancelInvite"
+              @toggle-select="toggleSelect"
             />
+          </div>
+
+          <!-- Load More Button -->
+          <div v-if="hasMoreInvites" class="flex justify-center mt-8">
+            <button
+              @click="loadMore"
+              :disabled="isLoadingMore"
+              class="px-6 py-3 bg-surface border border-secondary/30 text-secondary rounded-xl font-medium hover:border-accent hover:text-accent transition-colors flex items-center gap-2"
+            >
+              <i v-if="isLoadingMore" class="pi pi-spin pi-spinner"></i>
+              <i v-else class="pi pi-plus-circle"></i>
+              {{ isLoadingMore ? 'Loading...' : 'Load More' }}
+            </button>
           </div>
         </div>
 
@@ -119,6 +179,16 @@
       @cancel="handleCancelInvite"
     />
 
+    <!-- Cancel Confirmation Modal -->
+    <ConfirmationModal
+      :is-open="isCancelModalOpen"
+      title="Cancel Invite"
+      :message="cancelConfirmationMessage"
+      :is-loading="cancelInviteMutation.isPending.value"
+      @close="closeCancelModal"
+      @confirm="handleConfirmCancel"
+    />
+
     <!-- Toast Notification -->
     <Transition name="toast">
       <div 
@@ -137,7 +207,7 @@
 import { ref, computed, reactive, watch } from 'vue'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import type { InviteWithDetails, Group, User } from '../../../lib/typings/index.typings'
-import { useUserInvites } from '../../../lib/apis/group-invite/get-user-invites.api'
+import { useUserInvites, deleteMultipleInvites } from '../../../lib/apis/group-invite/get-user-invites.api'
 import { useUserGroups } from '../../../lib/apis/group/list-user-groups.api'
 import { respondToInvite } from '../../../lib/apis/group-invite/invite-response.api'
 import { cancelInviteApi } from '../../../lib/apis/group-invite/cancel-invite.api'
@@ -149,6 +219,7 @@ import InviteCard from './_components/InviteCard.vue'
 import CreateInviteModal from './_components/CreateInviteModal.vue'
 import InviteDetailModal from './_components/InviteDetailModal.vue'
 import InviteHeader from './_components/InviteHeader.vue'
+import ConfirmationModal from './_components/ConfirmationModal.vue'
 
 // Query Client
 const queryClient = useQueryClient()
@@ -163,6 +234,8 @@ const searchQuery = ref('')
 const debouncedSearchQuery = ref('')
 const activeFilter = ref('all')
 const view = ref<'list' | 'grid'>('grid')
+const currentPage = ref(1)
+const invitesPerPage = 20
 
 // Debounce the search query (500ms delay after user stops typing)
 const updateDebouncedSearch = debounce((value: string) => {
@@ -177,9 +250,15 @@ watch(searchQuery, (newValue) => {
 // Modal states
 const isCreateModalOpen = ref(false)
 const isDetailModalOpen = ref(false)
+const isCancelModalOpen = ref(false)
 const selectedInvite = ref<InviteWithDetails | null>(null)
+const inviteToCancel = ref<InviteWithDetails | null>(null)
 const creatingInvite = ref(false)
 const responding = reactive({ value: false })
+
+// Selection state
+const selectedIds = ref<any>(new Set())
+const isCancellingMultiple = ref(false)
 
 // Toast state
 const toast = reactive({
@@ -188,9 +267,18 @@ const toast = reactive({
   type: 'success' as 'success' | 'error'
 })
 
+// Cancel confirmation message
+const cancelConfirmationMessage = computed(() => {
+  if (inviteToCancel.value) {
+    const groupName = (inviteToCancel.value.groupDetails as any)?.name || 'this group'
+    return `Are you sure you want to cancel the invite to "${groupName}"? This action cannot be undone.`
+  }
+  return 'Are you sure you want to cancel this invite? This action cannot be undone.'
+})
+
 // Get current filter params
 function getCurrentFilters() {
-  const filters: { type?: string; status?: string; search?: string } = {}
+  const filters: any = {}
 
   if (debouncedSearchQuery.value) {
     filters.search = debouncedSearchQuery.value
@@ -214,6 +302,10 @@ function getCurrentFilters() {
       filters.status = 'declined'
       break
   }
+
+  // Add pagination
+  filters.page = currentPage.value
+  filters.limit = invitesPerPage
 
   return filters
 }
@@ -247,6 +339,20 @@ const countsData = computed(() => {
     declined: 0
   }
 })
+
+// Pagination data
+const paginationData = computed(() => {
+  const data = responseData.value as any
+  return data?.pagination || { page: 1, limit: 20, total: 0, pages: 0 }
+})
+
+// Has more invites
+const hasMoreInvites = computed(() => {
+  return paginationData.value.page < paginationData.value.pages
+})
+
+// Loading more state
+const isLoadingMore = ref(false)
 
 // Filter tabs
 const filterTabs = computed(() => {
@@ -318,6 +424,22 @@ const filteredInvites = computed(() => {
   return result
 })
 
+// Check if selected invite can be cancelled (user is sender and invite is pending)
+const canSelectedInviteBeCancelled = (inviteId: string): boolean => {
+  const invite = filteredInvites.value.find((inv: InviteWithDetails) => inv._id === inviteId)
+  if (!invite) return false
+  
+  const senderId = invite.senderId
+  const senderIdStr = typeof senderId === 'object' ? senderId._id : senderId
+  return senderIdStr === currentUserId.value && invite.status === 'pending'
+}
+
+// Check if all selected invites can be cancelled
+const canCancelSelected = computed(() => {
+  if (selectedIds.value.size === 0) return false
+  return Array.from(selectedIds.value).every(id => canSelectedInviteBeCancelled(id))
+})
+
 // Fetch user's groups for create modal
 const { data: groupsData } = useUserGroups(currentUserId.value)
 
@@ -378,20 +500,60 @@ const respondMutation = useMutation({
   }
 })
 
-// Cancel invite mutation
+// Cancel invite mutation (single)
 const cancelInviteMutation = useMutation({
   mutationFn: (inviteId: string) => {
     return cancelInviteApi(inviteId)
   },
   onSuccess: () => {
     queryClient.invalidateQueries({ queryKey: ['invites'] })
-    closeDetailModal()
+    closeCancelModal()
     showToast('Invite cancelled successfully', 'success')
   },
   onError: () => {
     showToast('Failed to cancel invite', 'error')
   }
 })
+
+// Cancel multiple invites mutation
+const cancelMultipleInvitesMutation = useMutation({
+  mutationFn: (inviteIds: string[]) => {
+    return deleteMultipleInvites(inviteIds)
+  },
+  onSuccess: (data) => {
+    queryClient.invalidateQueries({ queryKey: ['invites'] })
+    selectedIds.value.clear()
+    isCancellingMultiple.value = false
+    showToast(data.message, 'success')
+  },
+  onError: () => {
+    isCancellingMultiple.value = false
+    showToast('Failed to cancel invites', 'error')
+  }
+})
+
+// Selection methods
+const toggleSelect = (inviteId: string) => {
+  if (selectedIds.value.has(inviteId)) {
+    selectedIds.value.delete(inviteId)
+  } else {
+    selectedIds.value.add(inviteId)
+  }
+  // Trigger reactivity
+  selectedIds.value = new Set(selectedIds.value)
+}
+
+const selectAllVisible = () => {
+  filteredInvites.value.forEach((inv: InviteWithDetails) => {
+    selectedIds.value.add(inv._id)
+  })
+  selectedIds.value = new Set(selectedIds.value)
+}
+
+const clearSelection = () => {
+  selectedIds.value.clear()
+  selectedIds.value = new Set()
+}
 
 // Methods
 const openCreateModal = () => {
@@ -428,13 +590,49 @@ const handleRespondToInvite = (status: 'accepted' | 'declined') => {
 }
 
 const handleCancelInvite = (invite: InviteWithDetails) => {
-  cancelInviteMutation.mutate(invite._id)
+  inviteToCancel.value = invite
+  isCancelModalOpen.value = true
+}
+
+const closeCancelModal = () => {
+  isCancelModalOpen.value = false
+  inviteToCancel.value = null
+}
+
+const handleConfirmCancel = () => {
+  if (inviteToCancel.value) {
+    cancelInviteMutation.mutate(inviteToCancel.value._id)
+  }
+}
+
+const openCancelSelectedModal = () => {
+  isCancelModalOpen.value = true
+}
+
+const cancelSelected = () => {
+  const ids = Array.from(selectedIds.value)
+  isCancellingMultiple.value = true
+  cancelMultipleInvitesMutation.mutate(ids)
 }
 
 const clearFilters = () => {
   searchQuery.value = ''
   debouncedSearchQuery.value = ''
   activeFilter.value = 'all'
+  currentPage.value = 1
+}
+
+const loadMore = () => {
+  if (isLoadingMore.value || !hasMoreInvites.value) return
+  
+  isLoadingMore.value = true
+  currentPage.value++
+  
+  queryClient.invalidateQueries({ queryKey: ['invites'] }).then(() => {
+    isLoadingMore.value = false
+  }).catch(() => {
+    isLoadingMore.value = false
+  })
 }
 
 const showToast = (message: string, type: 'success' | 'error' = 'success') => {
@@ -446,9 +644,11 @@ const showToast = (message: string, type: 'success' | 'error' = 'success') => {
   }, 3000)
 }
 
-// Watch for filter changes to refetch
+// Watch for filter changes to refetch and clear selection
 watch([activeFilter, debouncedSearchQuery], () => {
+  currentPage.value = 1
   refetch()
+  clearSelection()
 })
 </script>
 
@@ -488,6 +688,37 @@ watch([activeFilter, debouncedSearchQuery], () => {
   to {
     opacity: 0;
     transform: translateX(100px);
+  }
+}
+
+/* Slide down transitions */
+.slide-down-enter-active {
+  animation: slideDown 0.3s ease-out;
+}
+
+.slide-down-leave-active {
+  animation: slideUp 0.3s ease-in;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-20px);
   }
 }
 

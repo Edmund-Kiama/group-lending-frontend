@@ -19,7 +19,7 @@
         <input 
           type="checkbox" 
           :checked="isSelected"
-          @change="emit('toggle-select', invite._id)"
+          @change="$emit('toggle-select', invite._id)"
           class="w-5 h-5 rounded border-secondary/30 text-accent focus:ring-accent cursor-pointer bg-background"
         />
       </label>
@@ -102,14 +102,14 @@
 
       <!-- Action Buttons -->
       <div class="flex items-center gap-2">
-        <!-- Delete Button (Only for sender of pending invite) -->
+        <!-- Cancel Button (Only for sender of pending invite) -->
         <button
           v-if="canDelete"
-          @click.stop="$emit('delete', invite)"
+          @click.stop="$emit('cancel', invite)"
           class="px-3 py-1.5 bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
         >
-          <i class="pi pi-trash"></i>
-          Delete
+          <i class="pi pi-times-circle"></i>
+          Cancel
         </button>
         
         <!-- Action Button -->
@@ -159,7 +159,7 @@ const props = withDefaults(defineProps<Props>(), {
 defineEmits<{
   (e: 'click', invite: InviteWithDetails): void
   (e: 'action', invite: InviteWithDetails): void
-  (e: 'delete', invite: InviteWithDetails): void
+  (e: 'cancel', invite: InviteWithDetails): void
   (e: 'toggle-select', inviteId: string): void
 }>()
 

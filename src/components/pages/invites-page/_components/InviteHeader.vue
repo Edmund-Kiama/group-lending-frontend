@@ -26,20 +26,12 @@
       </div>
 
       <!-- Create Invite Button -->
-      <button
-        v-if="!loading"
-        @click="$emit('create-invite')"
-        class="px-4 py-3 bg-accent hover:bg-accent/90 text-primary rounded-xl font-medium transition-all duration-200 flex items-center gap-2 shadow-sm hover:shadow-md"
-      >
-        <i class="pi pi-user-plus text-lg"></i>
-        <span>New Invite</span>
-      </button>
+     
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 
 interface Props {
   pendingCount: number
@@ -52,8 +44,5 @@ const props = withDefaults(defineProps<Props>(), {
   loading: false
 })
 
-defineEmits<{
-  (e: 'create-invite'): void
-}>()
 </script>
 
