@@ -67,8 +67,8 @@
                 class="w-12 h-12 rounded-full object-cover ring-2 ring-background"
               />
               <div class="flex-1">
-                <h3 class="font-semibold text-primary">{{ personName }}</h3>
                 <p class="text-sm text-secondary">{{ personLabel }}</p>
+                <h3 class="font-semibold text-primary">{{ personName }}</h3>
               </div>
             </div>
           </div>
@@ -111,8 +111,9 @@
               This invite is still pending. You can cancel it if you wish.
             </p>
             <button
-              @click="$emit('cancel', invite)"
+              @click="showCancelConfirmation = true"
               class="w-full px-4 py-3 bg-red-100 hover:bg-red-200 text-red-700 rounded-xl font-medium transition-colors flex items-center justify-center gap-2"
+              :disabled="loading"
             >
               <i class="pi pi-times-circle"></i>
               Cancel Invite
@@ -131,13 +132,28 @@
         </div>
       </div>
     </div>
+
+    <!-- Cancel Confirmation Modal -->
+    <ConfirmationModal
+      :is-open="showCancelConfirmation"
+      title="Cancel Invite"
+      :message="cancelConfirmationMessage"
+      icon="pi pi-exclamation-triangle"
+      confirm-text="Cancel Invite"
+      :loading-text="canceling ? 'Cancelling...' : ''"
+      :is-loading="canceling"
+      :is-destructive="true"
+      @close="showCancelConfirmation = false"
+      @confirm="handleConfirmCancel"
+    />
   </Teleport>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { InviteWithDetails } from '../../../../lib/typings/index.typings'
 import ResponseButtons from '../../meeting-page/_components/ResponseButtons.vue'
+import ConfirmationModal from './ConfirmationModal.vue'
 
 interface Props {
   isOpen: boolean
@@ -154,6 +170,10 @@ const emit = defineEmits<{
   (e: 'respond', status: 'accepted' | 'declined'): void
   (e: 'cancel', invite: InviteWithDetails): void
 }>()
+
+// Cancel confirmation state
+const showCancelConfirmation = ref(false)
+const canceling = ref(false)
 
 // Computed properties
 const inviteTypeLabel = computed(() => {
@@ -241,6 +261,12 @@ const canCancel = computed(() => {
          props.invite.status === 'pending'
 })
 
+const cancelConfirmationMessage = computed(() => {
+  if (!props.invite) return ''
+  const receiverName = (props.invite.receiverDetails as any)?.name || 'Unknown'
+  return `Are you sure you want to cancel this invite to "${receiverName}"? This action cannot be undone.`
+})
+
 const statusLabel = computed(() => {
   if (!props.invite) return ''
   return props.invite.status.charAt(0).toUpperCase() + props.invite.status.slice(1)
@@ -300,6 +326,7 @@ const formattedUpdatedDate = computed(() => {
 
 // Methods
 const close = () => {
+  showCancelConfirmation.value = false
   emit('close')
 }
 
@@ -309,6 +336,17 @@ const handleRespond = (status: 'accepted' | 'declined') => {
 
 const handleChangeResponse = () => {
   // Allow changing response by re-enabling buttons
+}
+
+const handleConfirmCancel = () => {
+  if (!props.invite) return
+  canceling.value = true
+  emit('cancel', props.invite)
+  // Reset after a delay to allow the parent to handle the action
+  setTimeout(() => {
+    canceling.value = false
+    showCancelConfirmation.value = false
+  }, 500)
 }
 </script>
 

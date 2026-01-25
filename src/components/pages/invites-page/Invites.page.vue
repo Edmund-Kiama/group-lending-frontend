@@ -7,7 +7,7 @@
         :pending-count="pendingCount"
         :incoming-count="incomingCount"
         :outgoing-count="outgoingCount"
-        :loading="loading"
+        :loading="isLoading"
         @create-invite="openCreateModal"
       />
 
@@ -23,13 +23,13 @@
           search-placeholder="Search by group, sender, or receiver..."
           @create-invite="openCreateModal"
           @clear-filters="clearFilters"
-        />
+          :loading="isLoading" />
       </div>
 
       <!-- Invites Content -->
       <div class="flex-1 overflow-y-auto p-6">
         <!-- Loading State -->
-        <div v-if="loading" class="flex justify-center py-16">
+        <div v-if="isLoading" class="flex justify-center py-16">
           <div class="flex flex-col items-center gap-4">
             <i class="pi pi-spin pi-spinner text-4xl text-accent"></i>
             <p class="text-secondary">Loading invites...</p>
@@ -63,6 +63,7 @@
               action-icon="pi pi-eye"
               @click="openInviteDetail"
               @action="openInviteDetail"
+           
             />
           </div>
         </div>
@@ -133,21 +134,45 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted } from 'vue'
+import { ref, computed, reactive, watch } from 'vue'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import type { InviteWithDetails, Group, User } from '../../../lib/typings/index.typings'
-import { inviteMockAPI, mockGroups, mockUsers, currentUser } from '../../../lib/mockData'
+import { useUserInvites } from '../../../lib/apis/group-invite/get-user-invites.api'
+import { useUserGroups } from '../../../lib/apis/group/list-user-groups.api'
+import { respondToInvite } from '../../../lib/apis/group-invite/invite-response.api'
+import { cancelInviteApi } from '../../../lib/apis/group-invite/cancel-invite.api'
+import { createInviteApi } from '../../../lib/apis/group-invite/create-invite.api'
+import { debounce } from '../../../helper'
+import { useAuthStore } from '../../../stores/auth.store'
 import InviteFilters from './_components/InviteFilters.vue'
 import InviteCard from './_components/InviteCard.vue'
 import CreateInviteModal from './_components/CreateInviteModal.vue'
 import InviteDetailModal from './_components/InviteDetailModal.vue'
 import InviteHeader from './_components/InviteHeader.vue'
 
+// Query Client
+const queryClient = useQueryClient()
+
+// Auth store
+const authStore = useAuthStore()
+const currentUser = authStore.getUser()
+const currentUserId = computed(() => currentUser._id)
+
 // State
-const loading = ref(true)
-const invites = ref<InviteWithDetails[]>([])
 const searchQuery = ref('')
+const debouncedSearchQuery = ref('')
 const activeFilter = ref('all')
 const view = ref<'list' | 'grid'>('grid')
+
+// Debounce the search query (500ms delay after user stops typing)
+const updateDebouncedSearch = debounce((value: string) => {
+  debouncedSearchQuery.value = value
+}, 500)
+
+// Watch for search query changes and update debounced version
+watch(searchQuery, (newValue) => {
+  updateDebouncedSearch(newValue)
+})
 
 // Modal states
 const isCreateModalOpen = ref(false)
@@ -163,56 +188,100 @@ const toast = reactive({
   type: 'success' as 'success' | 'error'
 })
 
-// Mock data for groups and users
-const availableGroups = ref<Group[]>(mockGroups as unknown as Group[])
-const availableUsers = ref<User[]>(mockUsers.filter(u => u._id !== currentUser._id))
+// Get current filter params
+function getCurrentFilters() {
+  const filters: { type?: string; status?: string; search?: string } = {}
+
+  if (debouncedSearchQuery.value) {
+    filters.search = debouncedSearchQuery.value
+  }
+
+  // Map active filter to type and status
+  switch (activeFilter.value) {
+    case 'incoming':
+      filters.type = 'incoming'
+      break
+    case 'outgoing':
+      filters.type = 'outgoing'
+      break
+    case 'pending':
+      filters.status = 'pending'
+      break
+    case 'accepted':
+      filters.status = 'accepted'
+      break
+    case 'declined':
+      filters.status = 'declined'
+      break
+  }
+
+  return filters
+}
+
+// Fetch invites with reactive filters
+const { 
+  data: responseData, 
+  isLoading,
+  refetch 
+} = useUserInvites(
+  currentUserId.value,
+  () => getCurrentFilters()
+)
+
+// Invites list from API
+const invitesData = computed(() => {
+  const data = responseData.value as any
+  return data?.data || []
+})
+
+// Counts from API response
+const countsData = computed(() => {
+  const data = responseData.value as any
+  return data?.counts || {
+    total: 0,
+    all: 0,
+    incoming: 0,
+    outgoing: 0,
+    pending: 0,
+    accepted: 0,
+    declined: 0
+  }
+})
 
 // Filter tabs
-const filterTabs = computed(() => [
-  { id: 'all', label: 'All', icon: 'pi pi-list', count: invites.value.length },
-  { id: 'incoming', label: 'Incoming', icon: 'pi pi-sign-in', count: incomingCount.value },
-  { id: 'outgoing', label: 'Outgoing', icon: 'pi pi-sign-out', count: outgoingCount.value },
-  { id: 'pending', label: 'Pending', icon: 'pi pi-clock', count: pendingInvitesCount.value },
-  { id: 'accepted', label: 'Accepted', icon: 'pi pi-check', count: acceptedCount.value },
-  { id: 'declined', label: 'Declined', icon: 'pi pi-times', count: declinedCount.value }
-])
+const filterTabs = computed(() => {
+  const c = countsData.value as any
+  return [
+    { id: 'all', label: 'All', icon: 'pi pi-list', count: c.all || c.total || 0 },
+    { id: 'incoming', label: 'Incoming', icon: 'pi pi-sign-in', count: c.incoming || 0 },
+    { id: 'outgoing', label: 'Outgoing', icon: 'pi pi-sign-out', count: c.outgoing || 0 },
+    { id: 'pending', label: 'Pending', icon: 'pi pi-clock', count: c.pending || 0 },
+    { id: 'accepted', label: 'Accepted', icon: 'pi pi-check', count: c.accepted || 0 },
+    { id: 'declined', label: 'Declined', icon: 'pi pi-times', count: c.declined || 0 }
+  ]
+})
 
-// Computed counts
+// Computed counts for header
 const pendingCount = computed(() => {
-  return invites.value.filter(inv => 
-    (inv.status === 'pending') && 
-    ((inv.isIncoming && !inv.isOutgoing) || (!inv.isIncoming && inv.isOutgoing))
-  ).length
+  return countsData.value?.pending || 0
 })
 
 const incomingCount = computed(() => {
-  return invites.value.filter(inv => inv.isIncoming && !inv.isOutgoing).length
+  return countsData.value?.incoming || 0
 })
 
 const outgoingCount = computed(() => {
-  return invites.value.filter(inv => inv.isOutgoing && !inv.isIncoming).length
-})
-
-const pendingInvitesCount = computed(() => {
-  return invites.value.filter(inv => inv.status === 'pending').length
-})
-
-const acceptedCount = computed(() => {
-  return invites.value.filter(inv => inv.status === 'accepted').length
-})
-
-const declinedCount = computed(() => {
-  return invites.value.filter(inv => inv.status === 'declined').length
+  return countsData.value?.outgoing || 0
 })
 
 // Filtered invites
 const filteredInvites = computed(() => {
-  let result = [...invites.value]
+  let result = [...invitesData.value]
 
   // Apply search filter
-  if (searchQuery.value) {
-    const query = searchQuery.value.toLowerCase()
-    result = result.filter(inv => {
+  if (debouncedSearchQuery.value) {
+    const query = debouncedSearchQuery.value.toLowerCase()
+    result = result.filter((inv: InviteWithDetails) => {
       const groupName = (inv.groupDetails as any)?.name?.toLowerCase() || ''
       const senderName = (inv.senderDetails as any)?.name?.toLowerCase() || ''
       const receiverName = (inv.receiverDetails as any)?.name?.toLowerCase() || ''
@@ -227,47 +296,104 @@ const filteredInvites = computed(() => {
     })
   }
 
-  // Apply category filter
+  // Apply category filter (additional client-side filtering)
   switch (activeFilter.value) {
     case 'incoming':
-      result = result.filter(inv => inv.isIncoming && !inv.isOutgoing)
+      result = result.filter((inv: InviteWithDetails) => inv.isIncoming && !inv.isOutgoing)
       break
     case 'outgoing':
-      result = result.filter(inv => inv.isOutgoing && !inv.isIncoming)
+      result = result.filter((inv: InviteWithDetails) => inv.isOutgoing && !inv.isIncoming)
       break
     case 'pending':
-      result = result.filter(inv => inv.status === 'pending')
+      result = result.filter((inv: InviteWithDetails) => inv.status === 'pending')
       break
     case 'accepted':
-      result = result.filter(inv => inv.status === 'accepted')
+      result = result.filter((inv: InviteWithDetails) => inv.status === 'accepted')
       break
     case 'declined':
-      result = result.filter(inv => inv.status === 'declined')
+      result = result.filter((inv: InviteWithDetails) => inv.status === 'declined')
       break
   }
-
-  // Sort by date (newest first)
-  result.sort((a, b) => {
-    const dateA = new Date(a.createdAt as string).getTime()
-    const dateB = new Date(b.createdAt as string).getTime()
-    return dateB - dateA
-  })
 
   return result
 })
 
-// Methods
-const loadInvites = async () => {
-  loading.value = true
-  try {
-    invites.value = await inviteMockAPI.getInvites()
-  } catch (error) {
-    showToast('Failed to load invites', 'error')
-  } finally {
-    loading.value = false
-  }
-}
+// Fetch user's groups for create modal
+const { data: groupsData } = useUserGroups(currentUserId.value)
 
+// Transform groups for the modal
+const availableGroups = computed(() => {
+  if (!groupsData.value) return []
+  return groupsData.value.map((membership: any) => membership.group)
+})
+
+// Available users for create modal (other group members)
+const availableUsers = ref<User[]>([])
+
+// Update available users when groups change
+watch(groupsData, () => {
+  // For now, we'll leave this empty as the CreateInviteModal
+  // should fetch users based on selected group
+  availableUsers.value = []
+})
+
+// Create invite mutation
+const createInviteMutation = useMutation({
+  mutationFn: ({ groupId, receiverId }: { groupId: string; receiverId: string }) => {
+    return createInviteApi({ groupId, receiverId })
+  },
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['invites'] })
+    closeCreateModal()
+    showToast('Invite created successfully!', 'success')
+  },
+  onError: (error: any) => {
+    showToast(error?.response?.data?.message || 'Failed to create invite', 'error')
+  },
+  onSettled: () => {
+    creatingInvite.value = false
+  }
+})
+
+// Respond to invite mutation
+const respondMutation = useMutation({
+  mutationFn: ({ inviteId, status }: { inviteId: string; status: 'accepted' | 'declined' }) => {
+    return respondToInvite(inviteId, status)
+  },
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['invites'] })
+    if (selectedInvite.value) {
+      const updatedInvite = invitesData.value.find((inv: InviteWithDetails) => inv._id === selectedInvite.value?._id)
+      if (updatedInvite) {
+        selectedInvite.value = updatedInvite
+      }
+    }
+    showToast('Response submitted successfully!', 'success')
+  },
+  onError: () => {
+    showToast('Failed to respond to invite', 'error')
+  },
+  onSettled: () => {
+    responding.value = false
+  }
+})
+
+// Cancel invite mutation
+const cancelInviteMutation = useMutation({
+  mutationFn: (inviteId: string) => {
+    return cancelInviteApi(inviteId)
+  },
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['invites'] })
+    closeDetailModal()
+    showToast('Invite cancelled successfully', 'success')
+  },
+  onError: () => {
+    showToast('Failed to cancel invite', 'error')
+  }
+})
+
+// Methods
 const openCreateModal = () => {
   isCreateModalOpen.value = true
 }
@@ -276,24 +402,12 @@ const closeCreateModal = () => {
   isCreateModalOpen.value = false
 }
 
-const handleCreateInvite = async (data: { 
+const handleCreateInvite = (data: { 
   groupId: string
   receiverId: string
 }) => {
   creatingInvite.value = true
-  try {
-    await inviteMockAPI.createInvite({
-      groupId: data.groupId,
-      receiverId: data.receiverId
-    })
-    await loadInvites()
-    closeCreateModal()
-    showToast('Invite created successfully!', 'success')
-  } catch (error) {
-    showToast('Failed to create invite', 'error')
-  } finally {
-    creatingInvite.value = false
-  }
+  createInviteMutation.mutate(data)
 }
 
 const openInviteDetail = (invite: InviteWithDetails) => {
@@ -306,42 +420,20 @@ const closeDetailModal = () => {
   selectedInvite.value = null
 }
 
-const handleRespondToInvite = async (status: 'accepted' | 'declined') => {
+const handleRespondToInvite = (status: 'accepted' | 'declined') => {
   if (!selectedInvite.value) return
   const inviteId = selectedInvite.value._id
   responding.value = true
-  try {
-    await inviteMockAPI.respondToInvite(inviteId, status)
-    await loadInvites()
-    // Update selected invite
-    if (selectedInvite.value?._id === inviteId) {
-      selectedInvite.value = invites.value.find(inv => inv._id === inviteId) || null
-    }
-    showToast(`You ${status === 'accepted' ? 'accepted' : 'declined'} the invite`, 'success')
-  } catch (error) {
-    showToast('Failed to respond to invite', 'error')
-  } finally {
-    responding.value = false
-  }
+  respondMutation.mutate({ inviteId, status })
 }
 
-const handleCancelInvite = async (invite: InviteWithDetails) => {
-  if (!confirm(`Are you sure you want to cancel this invite to "${(invite.receiverDetails as any)?.name}"?`)) {
-    return
-  }
-  
-  try {
-    await inviteMockAPI.cancelInvite(invite._id)
-    await loadInvites()
-    closeDetailModal()
-    showToast('Invite cancelled successfully', 'success')
-  } catch (error) {
-    showToast('Failed to cancel invite', 'error')
-  }
+const handleCancelInvite = (invite: InviteWithDetails) => {
+  cancelInviteMutation.mutate(invite._id)
 }
 
 const clearFilters = () => {
   searchQuery.value = ''
+  debouncedSearchQuery.value = ''
   activeFilter.value = 'all'
 }
 
@@ -354,9 +446,9 @@ const showToast = (message: string, type: 'success' | 'error' = 'success') => {
   }, 3000)
 }
 
-// Lifecycle
-onMounted(() => {
-  loadInvites()
+// Watch for filter changes to refetch
+watch([activeFilter, debouncedSearchQuery], () => {
+  refetch()
 })
 </script>
 

@@ -142,7 +142,7 @@
       <!-- Unread Indicator -->
       <div 
         v-if="hasUnread"
-        class="absolute top-3 right-3 w-3 h-3 rounded-full bg-accent z-20"
+             class="absolute top-4 right-4 w-3 h-3 rounded-full bg-green-500 animate-pulse"
       ></div>
     </div>
   </div>

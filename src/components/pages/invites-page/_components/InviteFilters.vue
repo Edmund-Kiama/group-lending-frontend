@@ -13,13 +13,19 @@
       >
         <i :class="[tab.icon, 'text-base']"></i>
         <span>{{ tab.label }}</span>
-        <span 
-          v-if="tab.count !== undefined && tab.count > 0"
-          class="px-2 py-0.5 rounded-full text-xs"
-          :class="activeFilter === tab.id ? 'bg-primary/10 text-primary' : 'bg-secondary/20 text-secondary'"
-        >
-          {{ tab.count }}
-        </span>
+        <span
+    class="ml-2 w-6 h-5 flex items-center justify-center rounded-full text-xs"
+    :class="activeFilter === tab.id 
+      ? 'bg-primary text-accent' 
+      : 'bg-secondary/20 text-secondary'"
+  >
+    <template v-if="loading">
+      <i class="pi pi-spin pi-spinner text-[10px]"></i>
+    </template>
+    <template v-else>
+      {{ tab.count }}
+    </template>
+  </span>
       </button>
     </div>
 
@@ -124,6 +130,7 @@ interface Tab {
 }
 
 interface Props {
+  loading: any
   tabs: Tab[]
   activeFilter: string
   searchQuery: string

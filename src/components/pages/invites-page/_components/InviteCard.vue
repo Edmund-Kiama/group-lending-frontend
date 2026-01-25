@@ -9,17 +9,33 @@
     ]"
     @click="$emit('click', invite)"
   >
+    <!-- Selection Checkbox - Similar to notification/meeting page style -->
+    <div 
+      v-if="showSelection"
+      class="absolute top-4 left-2 z-10 shrink-0"
+      @click.stop
+    >
+      <label class="flex items-center cursor-pointer select-none">
+        <input 
+          type="checkbox" 
+          :checked="isSelected"
+          @change="emit('toggle-select', invite._id)"
+          class="w-5 h-5 rounded border-secondary/30 text-accent focus:ring-accent cursor-pointer bg-background"
+        />
+      </label>
+    </div>
+
     <!-- Header with Group Info -->
-    <div class="p-4 border-b border-secondary/20 flex items-start justify-between">
-      <div class="flex items-center gap-3">
+    <div class="p-4 border-b border-secondary/20 flex items-start justify-between" :class="{ 'pl-10': showSelection }">
+      <div class="flex items-start gap-3 flex-1 min-w-0">
         <!-- Group Avatar -->
         <img 
           :src="groupAvatar" 
           :alt="groupName"
-          class="w-12 h-12 rounded-xl object-cover ring-2 ring-background"
+          class="w-12 h-12 rounded-xl object-cover ring-2 ring-background shrink-0"
         />
-        <div>
-          <h3 class="font-semibold text-primary group-hover:text-accent transition-colors">
+        <div class="min-w-0 flex-1">
+          <h3 class="font-semibold text-primary group-hover:text-accent transition-colors truncate">
             {{ groupName }}
           </h3>
           <p class="text-sm text-secondary">
@@ -30,7 +46,7 @@
 
       <!-- Status Badge -->
       <span
-        class="px-2.5 py-1 text-xs font-medium rounded-full flex items-center gap-1"
+        class="px-2.5 py-1 text-xs font-medium rounded-full flex items-center gap-1 ml-2 flex-shrink-0"
         :class="statusBadgeClass"
       >
         <i :class="statusIcon"></i>
@@ -42,7 +58,7 @@
     <div class="p-4 space-y-3">
       <!-- Person Info (Sender/Receiver) -->
       <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" :class="personIconBgClass">
+        <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" :class="personIconBgClass">
           <i :class="[personIcon, personIconClass]"></i>
         </div>
         <div>
@@ -60,7 +76,7 @@
 
       <!-- Group Description -->
       <div v-if="groupDescription" class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
+        <div class="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center shrink-0">
           <i class="pi pi-info-circle text-accent"></i>
         </div>
         <div>
@@ -84,21 +100,34 @@
         <span>{{ invite.isIncoming ? 'Received' : 'Sent' }}</span>
       </div>
 
-      <!-- Action Button -->
-      <button
-        v-if="showActionButton"
-        @click.stop="$emit('action', invite)"
-        class="px-3 py-1.5 bg-accent/10 text-accent hover:bg-accent/20 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
-      >
-        <i :class="actionIcon"></i>
-        {{ actionLabel }}
-      </button>
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-2">
+        <!-- Delete Button (Only for sender of pending invite) -->
+        <button
+          v-if="canDelete"
+          @click.stop="$emit('delete', invite)"
+          class="px-3 py-1.5 bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
+        >
+          <i class="pi pi-trash"></i>
+          Delete
+        </button>
+        
+        <!-- Action Button -->
+        <button
+          v-if="showActionButton"
+          @click.stop="$emit('action', invite)"
+          class="px-3 py-1.5 bg-accent/10 text-accent hover:bg-accent/20 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
+        >
+          <i :class="actionIcon"></i>
+          {{ actionLabel }}
+        </button>
+      </div>
     </div>
 
     <!-- Unread/Pending Indicator -->
     <div 
       v-if="hasPendingAction"
-      class="absolute top-4 right-4 w-3 h-3 rounded-full bg-yellow-500"
+      class="absolute top-4 right-4 w-3 h-3 rounded-full bg-yellow-500 animate-pulse"
       title="Pending action required"
     ></div>
   </div>
@@ -111,6 +140,8 @@ import type { InviteWithDetails } from '../../../../lib/typings/index.typings'
 interface Props {
   invite: InviteWithDetails
   isSelected?: boolean
+  showSelection?: boolean
+  currentUserId?: string
   showActionButton?: boolean
   actionLabel?: string
   actionIcon?: string
@@ -118,6 +149,8 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   isSelected: false,
+  showSelection: false,
+  currentUserId: '',
   showActionButton: true,
   actionLabel: 'View Details',
   actionIcon: 'pi pi-eye'
@@ -126,6 +159,8 @@ const props = withDefaults(defineProps<Props>(), {
 defineEmits<{
   (e: 'click', invite: InviteWithDetails): void
   (e: 'action', invite: InviteWithDetails): void
+  (e: 'delete', invite: InviteWithDetails): void
+  (e: 'toggle-select', inviteId: string): void
 }>()
 
 // Computed properties
@@ -246,6 +281,13 @@ const relativeTime = computed(() => {
 const hasPendingAction = computed(() => {
   return props.invite.status === 'pending' && 
          ((props.invite.isIncoming && !props.invite.isOutgoing) || (!props.invite.isIncoming && props.invite.isOutgoing))
+})
+
+// Can delete if: current user is sender AND invite is pending
+const canDelete = computed(() => {
+  const senderId = props.invite.senderId
+  const senderIdStr = typeof senderId === 'object' ? senderId._id : senderId
+  return senderIdStr === props.currentUserId && props.invite.status === 'pending'
 })
 </script>
 

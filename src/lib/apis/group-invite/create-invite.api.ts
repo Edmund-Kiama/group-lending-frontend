@@ -7,6 +7,8 @@ const createInvite = async (payload: CreateInviteRequest): Promise<GroupInvite> 
   return data.data
 }
 
+export const createInviteApi = createInvite
+
 export const useCreateInviteMutation = () => {
   const queryClient = useQueryClient()
 

@@ -7,6 +7,8 @@ const cancelInvite = async (inviteId: ObjectId): Promise<CancelInviteResponse> =
   return data
 }
 
+export const cancelInviteApi = cancelInvite
+
 export const useCancelInviteMutation = () => {
   const queryClient = useQueryClient()
 

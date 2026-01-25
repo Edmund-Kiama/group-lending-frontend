@@ -11,6 +11,8 @@ const inviteResponse = async (payload: InviteResponseRequest): Promise<GroupInvi
   return data.data
 }
 
+export const respondToInvite = inviteResponse
+
 export const useInviteResponseMutation = () => {
   const queryClient = useQueryClient()
 
