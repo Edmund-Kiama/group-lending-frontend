@@ -113,7 +113,7 @@
             <button
               @click="showCancelConfirmation = true"
               class="w-full px-4 py-3 bg-red-100 hover:bg-red-200 text-red-700 rounded-xl font-medium transition-colors flex items-center justify-center gap-2"
-              :disabled="loading"
+              :disabled="loading || showCancelConfirmation"
             >
               <i class="pi pi-times-circle"></i>
               Cancel Invite
@@ -140,8 +140,8 @@
       :message="cancelConfirmationMessage"
       icon="pi pi-exclamation-triangle"
       confirm-text="Cancel Invite"
-      :loading-text="canceling ? 'Cancelling...' : ''"
-      :is-loading="canceling"
+      loading-text="Cancelling..."
+      :is-loading="loading"
       :is-destructive="true"
       @close="showCancelConfirmation = false"
       @confirm="handleConfirmCancel"
@@ -150,7 +150,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { InviteWithDetails } from '../../../../lib/typings/index.typings'
 import ResponseButtons from '../../meeting-page/_components/ResponseButtons.vue'
 import ConfirmationModal from './ConfirmationModal.vue'
@@ -173,7 +173,14 @@ const emit = defineEmits<{
 
 // Cancel confirmation state
 const showCancelConfirmation = ref(false)
-const canceling = ref(false)
+
+// Watch for invite status changes to auto-close the modal after cancellation
+watch(() => props.invite?.status, (newStatus, oldStatus) => {
+  // If status changed from 'pending' to something else and modal was open, close it
+  if (oldStatus === 'pending' && newStatus !== 'pending' && showCancelConfirmation.value) {
+    showCancelConfirmation.value = false
+  }
+})
 
 // Computed properties
 const inviteTypeLabel = computed(() => {
@@ -340,13 +347,8 @@ const handleChangeResponse = () => {
 
 const handleConfirmCancel = () => {
   if (!props.invite) return
-  canceling.value = true
   emit('cancel', props.invite)
-  // Reset after a delay to allow the parent to handle the action
-  setTimeout(() => {
-    canceling.value = false
-    showCancelConfirmation.value = false
-  }, 500)
+  // Parent component will handle the state and close the modal when done
 }
 </script>
 

@@ -32,10 +32,9 @@
     <!-- Invite Members Modal -->
     <ChatInviteModal
       :is-open="isInviteModalOpen"
-      :group-id="chatGroupId"
+      :group-id="inviteGroupId"
       :group-name="chat?.name || ''"
       :group-avatar="chat?.avatar"
-      :non-members="nonGroupMembers"
       :loading="isCreatingInvite"
       @close="isInviteModalOpen = false"
       @submit="handleCreateInvite"
@@ -44,10 +43,9 @@
     <!-- Add Members Modal -->
     <AddMembersModal
       :is-open="isAddMembersModalOpen"
-      :group-id="chatGroupId"
+      :group-id="groupId"
       :group-name="chat?.name || ''"
       :group-avatar="chat?.avatar"
-      :non-members="nonGroupMembers"
       :loading="isAddingMembers"
       @close="isAddMembersModalOpen = false"
       @submit="handleAddMembers"
@@ -406,7 +404,6 @@ import { useCreateInviteMutation } from '../../../../lib/apis/group-invite/creat
 import { useLeaveGroupMutation } from '../../../../lib/apis/group/leave-group.api'
 import { useAddMemberMutation } from '../../../../lib/apis/group/add-member.api'
 import { useCreateElectionMutation } from '../../../../lib/apis/election/create-election.api'
-import { useUsers } from '../../../../lib/apis/user/list-users.api'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
 import { getInitials } from '@/helper'
@@ -454,6 +451,8 @@ const isCreatingMeeting = ref(false)
 // Invite modal state
 const isInviteModalOpen = ref(false)
 const isCreatingInvite = ref(false)
+const inviteGroupId = ref('')
+const groupId = ref('')
 
 // Add Members modal state
 const isAddMembersModalOpen = ref(false)
@@ -501,14 +500,10 @@ const availableInviteUsers = computed(() => {
   return groupMembers.value.filter(m => m._id !== currentUser?._id)
 })
 
-// Fetch all users for invite filtering
-const { data: allUsers } = useUsers()
-
-// Get users who are NOT group members (for invite modal)
-const nonGroupMembers = computed(() => {
-  if (!allUsers.value) return []
-  const groupMemberIds = new Set(groupMembers.value.map(m => m._id))
-  return allUsers.value.filter(user => !groupMemberIds.has(user._id))
+// Computed property for group ID with null safety
+const chatGroupId = computed(() => {
+  if (!props.chat?.groupId) return ''
+  return typeof props.chat.groupId === 'object' ? props.chat.groupId._id : props.chat.groupId
 })
 
 // Delete chat mutation
@@ -617,12 +612,14 @@ const openMeetingModal = () => {
 // Open invite modal
 const openInviteModal = () => {
   showOptionsMenu.value = false
+  inviteGroupId.value = chatGroupId.value
   isInviteModalOpen.value = true
 }
 
 // Open add members modal
 const openAddMembersModal = () => {
   showOptionsMenu.value = false
+  groupId.value = chatGroupId.value
   isAddMembersModalOpen.value = true
 }
 
@@ -672,16 +669,8 @@ const viewMoreDetails = () => {
   }
 }
 
-// Computed property for group ID with null safety
-const chatGroupId = computed(() => {
-  if (!props.chat?.groupId) return ''
-  return typeof props.chat.groupId === 'object' ? props.chat.groupId._id : props.chat.groupId
-})
-
 // Computed property for chat ID with null safety
 const chatIdValue = computed(() => props.chat?._id)
-
-
 
 // Watch for chat changes and update conversationId
 watch(

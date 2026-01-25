@@ -160,7 +160,7 @@ export interface UIChat {
     content?: string // Text content
     type: 'text' | 'image' | 'file' | 'voice'
     senderId: ObjectId | User
-    senderDetails?: User
+    sender_name?: string
     createdAt: Date | string
   }
   lastMessageContent?: string // Preview text

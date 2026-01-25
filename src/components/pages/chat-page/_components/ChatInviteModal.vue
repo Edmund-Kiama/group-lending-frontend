@@ -50,11 +50,17 @@
             <label class="block text-sm font-medium text-primary mb-2">
               Select Users <span class="text-red-500">*</span>
             </label>
-            <div 
-              class="p-3 bg-surface rounded-xl border border-secondary/30 max-h-48 overflow-y-auto"
-            >
+            
+            <!-- Loading State -->
+            <div v-if="isLoadingUsers" class="p-4 text-center">
+              <i class="pi pi-spin pi-spinner text-accent text-lg"></i>
+              <p class="text-sm text-secondary mt-2">Loading users...</p>
+            </div>
+
+            <!-- User List -->
+            <div v-else-if="nonMembers.length > 0" class="p-3 bg-surface rounded-xl border border-secondary/30 max-h-48 overflow-y-auto">
               <div class="space-y-2">
-                <label 
+                <label
                   v-for="user in nonMembers" 
                   :key="user._id"
                   class="flex items-center gap-3 p-2 rounded-lg hover:bg-primary/10 cursor-pointer transition-colors"
@@ -73,12 +79,12 @@
                       :alt="user.name"
                       class="w-8 h-8 rounded-full object-cover"
                     />
-                    <div
+                    <img
                       v-else
-                      class="w-8 h-8 rounded-full bg-accent/20 flex items-center justify-center text-accent font-medium text-xs"
-                    >
-                      {{ getInitials(user.name) }}
-                    </div>
+                      :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=random`"
+                      :alt="user.name"
+                      class="w-8 h-8 rounded-full"
+                    />
                   </div>
                   <div class="flex-1">
                     <p class="text-sm text-primary">{{ user.name }}</p>
@@ -123,12 +129,12 @@
                     :alt="user.name"
                     class="w-5 h-5 rounded-full object-cover"
                   />
-                  <div
+                  <img
                     v-else
-                    class="w-5 h-5 rounded-full bg-accent/20 flex items-center justify-center text-accent font-medium text-[8px]"
-                  >
-                    {{ getInitials(user.name) }}
-                  </div>
+                    :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=random`"
+                    :alt="user.name"
+                    class="w-5 h-5 rounded-full"
+                  />
                 </div>
                 <span class="text-primary">{{ user.name }}</span>
               </div>
@@ -177,13 +183,15 @@
 <script setup lang="ts">
 import { ref, computed, reactive, watch } from 'vue'
 import type { User } from '../../../../lib/typings/index.typings'
+import { useQuery } from '@tanstack/vue-query'
+import { http } from '../../../../lib/apis/http'
+import type { UserListResponse } from '../../../../lib/typings/index.typings'
 
 interface Props {
   isOpen: boolean
   groupId: string
   groupName: string
   groupAvatar?: string
-  nonMembers: User[]
   loading?: boolean
 }
 
@@ -208,9 +216,28 @@ const form = reactive({
   message: ''
 })
 
+// Current group ID for API calls
+const currentGroupId = ref<string>('')
+
+// Watch for group ID changes
+watch(() => props.groupId, (newGroupId) => {
+  currentGroupId.value = newGroupId || ''
+})
+
+// Fetch non-group members when group is selected
+const { data: nonMembers, isLoading: isLoadingUsers } = useQuery({
+  queryKey: computed(() => ['groups', currentGroupId.value, 'non-members']),
+  queryFn: async () => {
+    if (!currentGroupId.value) return []
+    const { data } = await http.get<UserListResponse>(`/group/${currentGroupId.value}/non-members`)
+    return data.data
+  },
+  enabled: computed(() => !!currentGroupId.value),
+})
+
 // Computed
 const selectedUsers = computed(() => {
-  return props.nonMembers.filter(u => form.selectedUsers.includes(u._id))
+  return (nonMembers.value ?? []).filter(u => form.selectedUsers.includes(u._id))
 })
 
 const isFormValid = computed(() => {
@@ -249,16 +276,6 @@ watch(() => props.isOpen, (isOpen) => {
     resetForm()
   }
 })
-
-// Helper function to get initials from a name
-const getInitials = (name: string): string => {
-  if (!name) return '??'
-  const parts = name.trim().split(' ')
-  if (parts.length === 1) {
-    return parts[0].slice(0, 2).toUpperCase()
-  }
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-}
 </script>
 
 <style scoped>

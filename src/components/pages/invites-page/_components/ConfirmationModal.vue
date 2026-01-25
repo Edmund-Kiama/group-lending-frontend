@@ -33,7 +33,7 @@
             @click="$emit('close')"
             class="flex-1 px-4 py-2.5 rounded-lg border border-muted text-primary font-medium hover:bg-secondary/50 transition-colors"
           >
-            {{ confirmText === 'Delete' ? 'Cancel' : confirmText }}
+            Close
           </button>
           <button
             @click="handleConfirm"
@@ -69,7 +69,7 @@ const props = withDefaults(defineProps<Props>(), {
   message: 'Are you sure you want to proceed? This action cannot be undone.',
   icon: 'pi pi-exclamation-triangle',
   confirmText: 'Confirm',
-  loadingText: 'Processing...',
+  loadingText: 'Cancelling...',
   isLoading: false,
   isDestructive: true
 })

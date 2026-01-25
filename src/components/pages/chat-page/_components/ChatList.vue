@@ -134,9 +134,21 @@
             <div
               v-if="chat.avatar"
               class="w-12 h-12 rounded-full overflow-hidden"
-            >getInitials
+            >
               <img :src="chat.avatar" :alt="chat.name" class="w-12 h-12 rounded-full object-cover" />
             </div>
+            <!-- Direct chats - different random colors for each user -->
+            <div
+              v-else-if="chat.type === 'direct'"
+              class="w-12 h-12 rounded-full overflow-hidden"
+            >
+              <img
+                :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(chat.name)}&background=random`"
+                :alt="chat.name"
+                class="w-12 h-12 rounded-full"
+              />
+            </div>
+            <!-- Group chats - accent color as per design -->
             <div
               v-else
               class="w-12 h-12 rounded-full bg-accent/20 flex items-center justify-center text-accent font-medium text-sm"
@@ -171,7 +183,7 @@
             <div class="flex items-center justify-between">
               <p class="text-primary/50  text-xs font-light truncate flex-1">
                 <span v-if="chat.lastMessage" class="font-medium">
-                  {{ chat.lastMessage.senderDetails?.name || 'Unknown' }}:
+                  {{ chat.lastMessage.sender_name || 'Unknown' }}:
                 </span>
                 {{ chat.lastMessageContent || 'No messages yet' }}
               </p>

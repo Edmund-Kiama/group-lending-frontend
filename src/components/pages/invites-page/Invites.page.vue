@@ -163,7 +163,6 @@
     <CreateInviteModal
       :is-open="isCreateModalOpen"
       :groups="availableGroups"
-      :available-users="availableUsers"
       :loading="creatingInvite"
       @close="closeCreateModal"
       @submit="handleCreateInvite"
@@ -184,7 +183,7 @@
       :is-open="isCancelModalOpen"
       title="Cancel Invite"
       :message="cancelConfirmationMessage"
-      :is-loading="cancelInviteMutation.isPending.value"
+      :is-loading="cancelInviteMutation.isPending.value || isCancellingMultiple"
       @close="closeCancelModal"
       @confirm="handleConfirmCancel"
     />
@@ -206,12 +205,12 @@
 <script setup lang="ts">
 import { ref, computed, reactive, watch } from 'vue'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
-import type { InviteWithDetails, Group, User } from '../../../lib/typings/index.typings'
+import type { InviteWithDetails, Group, User, ObjectId } from '../../../lib/typings/index.typings'
 import { useUserInvites, deleteMultipleInvites } from '../../../lib/apis/group-invite/get-user-invites.api'
 import { useUserGroups } from '../../../lib/apis/group/list-user-groups.api'
 import { respondToInvite } from '../../../lib/apis/group-invite/invite-response.api'
 import { cancelInviteApi } from '../../../lib/apis/group-invite/cancel-invite.api'
-import { createInviteApi } from '../../../lib/apis/group-invite/create-invite.api'
+import { createInviteApi, createMultipleInvitesApi } from '../../../lib/apis/group-invite/create-invite.api'
 import { debounce } from '../../../helper'
 import { useAuthStore } from '../../../stores/auth.store'
 import InviteFilters from './_components/InviteFilters.vue'
@@ -259,6 +258,7 @@ const responding = reactive({ value: false })
 // Selection state
 const selectedIds = ref<any>(new Set())
 const isCancellingMultiple = ref(false)
+const isMultiSelectCancel = ref(false)
 
 // Toast state
 const toast = reactive({
@@ -269,6 +269,9 @@ const toast = reactive({
 
 // Cancel confirmation message
 const cancelConfirmationMessage = computed(() => {
+  if (isMultiSelectCancel.value) {
+    return `Are you sure you want to cancel ${selectedIds.value.size} invites? This action cannot be undone.`
+  }
   if (inviteToCancel.value) {
     const groupName = (inviteToCancel.value.groupDetails as any)?.name || 'this group'
     return `Are you sure you want to cancel the invite to "${groupName}"? This action cannot be undone.`
@@ -449,25 +452,30 @@ const availableGroups = computed(() => {
   return groupsData.value.map((membership: any) => membership.group)
 })
 
-// Available users for create modal (other group members)
+// Note: availableUsers is now fetched inside CreateInviteModal based on selected group
+// We keep this for backwards compatibility but it's not used anymore
 const availableUsers = ref<User[]>([])
 
-// Update available users when groups change
-watch(groupsData, () => {
-  // For now, we'll leave this empty as the CreateInviteModal
-  // should fetch users based on selected group
-  availableUsers.value = []
-})
-
-// Create invite mutation
+// Create invite mutation (supports both single and multi-select)
 const createInviteMutation = useMutation({
-  mutationFn: ({ groupId, receiverId }: { groupId: string; receiverId: string }) => {
-    return createInviteApi({ groupId, receiverId })
+  mutationFn: async ({ groupId, receiverId, receiverIds, message }: { 
+    groupId: string
+    receiverId?: string
+    receiverIds?: string[]
+    message?: string
+  }) => {
+    // Support multi-select via receiverIds array
+    if (receiverIds && receiverIds.length > 0) {
+      return createMultipleInvitesApi(groupId as ObjectId, receiverIds as ObjectId[], message)
+    }
+    // Fallback to single invite
+    return createInviteApi({ groupId, receiverId: receiverId as string, message })
   },
-  onSuccess: () => {
+  onSuccess: (data) => {
     queryClient.invalidateQueries({ queryKey: ['invites'] })
     closeCreateModal()
-    showToast('Invite created successfully!', 'success')
+    const count = Array.isArray(data) ? data.length : 1
+    showToast(count > 1 ? `${count} invites created successfully!` : 'Invite created successfully!', 'success')
   },
   onError: (error: any) => {
     showToast(error?.response?.data?.message || 'Failed to create invite', 'error')
@@ -524,6 +532,7 @@ const cancelMultipleInvitesMutation = useMutation({
     queryClient.invalidateQueries({ queryKey: ['invites'] })
     selectedIds.value.clear()
     isCancellingMultiple.value = false
+    closeCancelModal()
     showToast(data.message, 'success')
   },
   onError: () => {
@@ -566,10 +575,15 @@ const closeCreateModal = () => {
 
 const handleCreateInvite = (data: { 
   groupId: string
-  receiverId: string
+  receiverIds: string[]
+  message?: string
 }) => {
   creatingInvite.value = true
-  createInviteMutation.mutate(data)
+  createInviteMutation.mutate({
+    groupId: data.groupId,
+    receiverIds: data.receiverIds,
+    message: data.message
+  })
 }
 
 const openInviteDetail = (invite: InviteWithDetails) => {
@@ -597,15 +611,21 @@ const handleCancelInvite = (invite: InviteWithDetails) => {
 const closeCancelModal = () => {
   isCancelModalOpen.value = false
   inviteToCancel.value = null
+  isMultiSelectCancel.value = false
 }
 
 const handleConfirmCancel = () => {
-  if (inviteToCancel.value) {
+  if (isMultiSelectCancel.value) {
+    // Multi-select cancel mode
+    cancelSelected()
+  } else if (inviteToCancel.value) {
+    // Single invite cancel mode
     cancelInviteMutation.mutate(inviteToCancel.value._id)
   }
 }
 
 const openCancelSelectedModal = () => {
+  isMultiSelectCancel.value = true
   isCancelModalOpen.value = true
 }
 
