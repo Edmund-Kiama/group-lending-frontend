@@ -29,15 +29,7 @@
         </div>
       </div>
 
-      <!-- Create Election Button -->
-      <button
-        v-if="!loading"
-        @click="$emit('create-election')"
-        class="px-4 py-3 bg-accent hover:bg-accent/90 text-primary rounded-xl font-medium transition-all duration-200 flex items-center gap-2 shadow-sm hover:shadow-md"
-      >
-        <i class="pi pi-plus text-lg"></i>
-        <span>New Election</span>
-      </button>
+     
     </div>
   </div>
 </template>

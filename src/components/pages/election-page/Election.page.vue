@@ -8,8 +8,7 @@
         :upcoming-count="upcomingCount"
         :ended-count="endedCount"
         :total-votes="totalVotes"
-        :loading="loading"
-        @create-election="openCreateModal"
+        :loading="isLoading"
       />
 
       <!-- Filters Section -->
@@ -27,10 +26,49 @@
         />
       </div>
 
+      <!-- Selection Toolbar -->
+      <Transition name="slide-down">
+        <div 
+          v-if="selectedIds.size > 0" 
+          class="px-6 py-3 bg-accent/10 border-y border-accent/20 mb-4 shrink-0"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-4">
+              <span class="text-sm font-medium text-primary">
+                {{ selectedIds.size }} selected
+              </span>
+              <button 
+                @click="selectAllVisible"
+                class="text-sm text-secondary hover:text-primary transition-colors"
+              >
+                Select All Visible
+              </button>
+              <button 
+                @click="clearSelection"
+                class="text-sm text-secondary hover:text-primary transition-colors"
+              >
+                Clear Selection
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button 
+                v-if="canEndSelected"
+                @click="openBulkEndElectionModal"
+                class="px-3 py-1.5 text-sm rounded-lg bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 transition-colors"
+                :disabled="isEndingMultiple"
+              >
+                <i class="pi pi-stop-circle mr-1"></i>
+                {{ isEndingMultiple ? 'Ending...' : 'End Selected' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
       <!-- Elections Content -->
       <div class="flex-1 overflow-y-auto p-6">
         <!-- Loading State -->
-        <div v-if="loading" class="flex justify-center py-16">
+        <div v-if="isLoading" class="flex justify-center py-16">
           <div class="flex flex-col items-center gap-4">
             <i class="pi pi-spin pi-spinner text-4xl text-accent"></i>
             <p class="text-secondary">Loading elections...</p>
@@ -45,11 +83,11 @@
               v-for="election in filteredElections"
               :key="election._id"
               :election="election"
-              :show-action-button="true"
-              action-label="View Details"
-              action-icon="pi pi-eye"
+              :is-selected="selectedIds.has(election._id)"
+              :show-selection="true"
               @click="openElectionDetail"
-              @action="openElectionDetail"
+              @action="handleCardAction"
+              @toggle-select="toggleSelect"
             />
           </div>
 
@@ -59,12 +97,25 @@
               v-for="election in filteredElections"
               :key="election._id"
               :election="election"
-              :show-action-button="true"
-              action-label="View Details"
-              action-icon="pi pi-eye"
+              :is-selected="selectedIds.has(election._id)"
+              :show-selection="true"
               @click="openElectionDetail"
-              @action="openElectionDetail"
+              @action="handleCardAction"
+              @toggle-select="toggleSelect"
             />
+          </div>
+
+          <!-- Load More Button -->
+          <div v-if="hasMoreElections" class="flex justify-center mt-8">
+            <button
+              @click="loadMore"
+              :disabled="isLoadingMore"
+              class="px-6 py-3 bg-surface border border-secondary/30 text-secondary rounded-xl font-medium hover:border-accent hover:text-accent transition-colors flex items-center gap-2"
+            >
+              <i v-if="isLoadingMore" class="pi pi-spin pi-spinner"></i>
+              <i v-else class="pi pi-plus-circle"></i>
+              {{ isLoadingMore ? 'Loading...' : 'Load More' }}
+            </button>
           </div>
         </div>
 
@@ -117,7 +168,7 @@
       @close="closeDetailModal"
       @add-position="openAddPositionModal"
       @vote="openVoteModal"
-      @end-election="handleEndElection"
+      @end-election="openEndElectionModal"
     />
 
     <!-- Create Position Modal -->
@@ -153,6 +204,26 @@
       @submit="handleCastVote"
     />
 
+    <!-- Single End Election Modal -->
+    <EndElectionModal
+      :is-open="isEndElectionModalOpen"
+      :election-id="selectedElection?._id || ''"
+      :election-name="(selectedElection?.group as any)?.name || ''"
+      :loading="endingElection"
+      @close="closeEndElectionModal"
+      @end="handleEndElection"
+    />
+
+    <!-- Bulk End Election Confirmation Modal -->
+    <ConfirmationModal
+      :is-open="isBulkEndModalOpen"
+      title="End Multiple Elections"
+      :message="bulkEndConfirmationMessage"
+      :is-loading="isEndingMultiple"
+      @close="closeBulkEndModal"
+      @confirm="handleBulkEndElection"
+    />
+
     <!-- Toast Notification -->
     <Transition name="toast">
       <div 
@@ -168,7 +239,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted } from 'vue'
+import { ref, computed, reactive, watch } from 'vue'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import type { 
   ElectionWithDetails, 
   Group, 
@@ -179,7 +251,13 @@ import type {
   VoteRequest,
   ElectionResultsResponse
 } from '../../../lib/typings/index.typings'
-import { electionMockAPI, mockGroups, mockUsers, currentUser } from '../../../lib/mockData'
+import { useUserElections } from '../../../lib/apis/election/list-user-elections.api'
+import { fetchElectionById } from '../../../lib/apis/election/get-election-by-id.api'
+import { electionMockAPI } from '../../../lib/mockData'
+import { useUserGroups } from '../../../lib/apis/group/list-user-groups.api'
+import { useAuthStore } from '../../../stores/auth.store'
+import { useEndMultipleElectionsMutation } from '../../../lib/apis/election/end-election.api'
+import { debounce } from '../../../helper'
 import ElectionFilters from './_components/ElectionFilters.vue'
 import ElectionCard from './_components/ElectionCard.vue'
 import ElectionHeader from './_components/ElectionHeader.vue'
@@ -188,13 +266,34 @@ import ElectionDetailModal from './_components/ElectionDetailModal.vue'
 import CreatePositionModal from './_components/CreatePositionModal.vue'
 import NominateCandidateModal from './_components/NominateCandidateModal.vue'
 import VoteModal from './_components/VoteModal.vue'
+import EndElectionModal from '../group-details-page/_components/EndElectionModal.vue'
+import ConfirmationModal from '../invites-page/_components/ConfirmationModal.vue'
+
+// Query Client
+const queryClient = useQueryClient()
+
+// Auth store for current user
+const authStore = useAuthStore()
+const currentUser = authStore.getUser()
+const currentUserId = currentUser._id
 
 // State
-const loading = ref(true)
-const elections = ref<ElectionWithDetails[]>([])
 const searchQuery = ref('')
+const debouncedSearchQuery = ref('')
 const activeFilter = ref('all')
 const view = ref<'list' | 'grid'>('grid')
+const currentPage = ref(1)
+const electionsPerPage = 20
+
+// Debounce the search query (500ms delay after user stops typing)
+const updateDebouncedSearch = debounce((value: string) => {
+  debouncedSearchQuery.value = value
+}, 500)
+
+// Watch for search query changes and update debounced version
+watch(searchQuery, (newValue) => {
+  updateDebouncedSearch(newValue)
+})
 
 // Modal states
 const isCreateModalOpen = ref(false)
@@ -202,6 +301,8 @@ const isDetailModalOpen = ref(false)
 const isPositionModalOpen = ref(false)
 const isNominateModalOpen = ref(false)
 const isVoteModalOpen = ref(false)
+const isEndElectionModalOpen = ref(false)
+const isBulkEndModalOpen = ref(false)
 
 const selectedElection = ref<ElectionWithDetails | null>(null)
 const selectedPositionId = ref('')
@@ -214,8 +315,13 @@ const nominatingCandidate = ref(false)
 const castingVote = ref(false)
 const loadingDetail = ref(false)
 const endingElection = ref(false)
+const isLoadingMore = ref(false)
+const isEndingMultiple = ref(false)
 
 const electionResults = ref<ElectionResultsResponse['data'] | null>(null)
+
+// Selection state
+const selectedIds = ref<Set<string>>(new Set())
 
 // Toast state
 const toast = reactive({
@@ -224,89 +330,221 @@ const toast = reactive({
   type: 'success' as 'success' | 'error'
 })
 
-// Mock data for groups and users
-const availableGroups = ref<Group[]>(mockGroups as unknown as Group[])
-const availableUsers = ref<User[]>(mockUsers.filter(u => u._id !== currentUser._id))
+// Bulk end confirmation message
+const bulkEndConfirmationMessage = computed(() => {
+  const count = selectedIds.value.size
+  const electionNames = Array.from(selectedIds.value)
+    .map(id => {
+      const election = electionsData.value.find((e: ElectionWithDetails) => e._id === id)
+      return (election?.group as any)?.name || 'Unknown Election'
+    })
+    .slice(0, 3) // Show first 3 names
+    .join(', ')
+  
+  const moreText = count > 3 ? ` and ${count - 3} more` : ''
+  
+  return `Are you sure you want to end ${count} election(s)? This action will permanently stop all voting and cannot be undone.\n\nElections: ${electionNames}${moreText}`
+})
 
-// Filter tabs
-const filterTabs = computed(() => [
-  { id: 'all', label: 'All', icon: 'pi pi-list', count: elections.value.length },
-  { id: 'active', label: 'Active', icon: 'pi pi-check-circle', count: activeCount.value },
-  { id: 'upcoming', label: 'Upcoming', icon: 'pi pi-clock', count: upcomingCount.value },
-  { id: 'ended', label: 'Ended', icon: 'pi pi-lock', count: endedCount.value },
-  { id: 'created', label: 'My Elections', icon: 'pi pi-user', count: myElectionsCount.value }
-])
+// Check if an election can be ended (user is creator and not already ended)
+const canElectionBeEnded = (election: ElectionWithDetails): boolean => {
+  return election.isCreator && !election.isEnded
+}
 
-// Computed counts
+// Check if all selected elections can be ended
+const canEndSelected = computed(() => {
+  if (selectedIds.value.size === 0) return false
+  
+  return Array.from(selectedIds.value).every(id => {
+    const election = electionsData.value.find((e: ElectionWithDetails) => e._id === id)
+    return election ? canElectionBeEnded(election) : false
+  })
+})
+
+// Get current filter params
+function getCurrentFilters() {
+  const filters: { status?: string; search?: string; page?: number; limit?: number } = {}
+
+  if (activeFilter.value !== 'all') {
+    filters.status = activeFilter.value
+  }
+
+  if (debouncedSearchQuery.value) {
+    filters.search = debouncedSearchQuery.value
+  }
+
+  // Add pagination
+  filters.page = currentPage.value
+  filters.limit = electionsPerPage
+
+  return filters
+}
+
+// Fetch elections with reactive filters
+const { 
+  data: responseData, 
+  isLoading,
+  refetch 
+} = useUserElections(
+  currentUserId,
+  () => getCurrentFilters()
+)
+
+// Elections list from API
+const electionsData = computed(() => {
+  const data = responseData.value as any
+  return data?.data || []
+})
+
+// Counts from API response
+const countsData = computed(() => {
+  const data = responseData.value as any
+  return data?.counts || {}
+})
+
+// Pagination data
+const paginationData = computed(() => {
+  const data = responseData.value as any
+  return data?.pagination || { page: 1, limit: 20, total: 0, pages: 0 }
+})
+
+// Has more elections
+const hasMoreElections = computed(() => {
+  return paginationData.value.page < paginationData.value.pages
+})
+
+// Computed counts for header
 const activeCount = computed(() => {
-  return elections.value.filter(e => e.isActive).length
+  return countsData.value?.active || 0
 })
 
 const upcomingCount = computed(() => {
-  return elections.value.filter(e => e.isUpcoming).length
+  return countsData.value?.upcoming || 0
 })
 
 const endedCount = computed(() => {
-  return elections.value.filter(e => e.isEnded).length
-})
-
-const myElectionsCount = computed(() => {
-  return elections.value.filter(e => e.isCreator).length
+  return countsData.value?.ended || 0
 })
 
 const totalVotes = computed(() => {
-  return elections.value.reduce((sum, e) => sum + (e.totalVotes || 0), 0)
+  return electionsData.value.reduce((sum: number, e: ElectionWithDetails) => sum + (e.totalVotes || 0), 0)
 })
 
-// Filtered elections
-const filteredElections = computed(() => {
-  let result = [...elections.value]
+// Filter tabs
+const filterTabs = computed(() => {
+  const c = countsData.value as any
+  return [
+    { id: 'all', label: 'All', icon: 'pi pi-list', count: c.all || c.total || 0 },
+    { id: 'active', label: 'Active', icon: 'pi pi-check-circle', count: c.active || 0 },
+    { id: 'upcoming', label: 'Upcoming', icon: 'pi pi-clock', count: c.upcoming || 0 },
+    { id: 'ended', label: 'Ended', icon: 'pi pi-lock', count: c.ended || 0 },
+    { id: 'created-by-me', label: 'My Elections', icon: 'pi pi-user', count: c.createdByMe || 0 }
+  ]
+})
 
-  // Apply search filter
-  if (searchQuery.value) {
-    const query = searchQuery.value.toLowerCase()
-    result = result.filter(election => {
-      const groupName = (election.groupDetails as any)?.name?.toLowerCase() || ''
+// Filtered elections (for backward compatibility - client-side search if API search not used)
+const filteredElections = computed(() => {
+  let result = [...electionsData.value]
+
+  // Apply search filter (client-side fallback if API search didn't work)
+  if (debouncedSearchQuery.value && !responseData.value?.counts) {
+    const query = debouncedSearchQuery.value.toLowerCase()
+    result = result.filter((election: ElectionWithDetails) => {
+      const groupName = (election.group as any)?.name?.toLowerCase() || ''
       return groupName.includes(query)
     })
   }
 
-  // Apply category filter
-  switch (activeFilter.value) {
-    case 'active':
-      result = result.filter(e => e.isActive)
-      break
-    case 'upcoming':
-      result = result.filter(e => e.isUpcoming)
-      break
-    case 'ended':
-      result = result.filter(e => e.isEnded)
-      break
-    case 'created':
-      result = result.filter(e => e.isCreator)
-      break
-  }
-
-  // Sort by date (newest first)
-  result.sort((a, b) => {
-    const dateA = new Date(a.createdAt as string).getTime()
-    const dateB = new Date(b.createdAt as string).getTime()
-    return dateB - dateA
-  })
-
   return result
 })
 
+// Fetch user's groups for create modal
+const { data: groupsData } = useUserGroups(currentUserId)
+
+// Transform groups for the modal
+const availableGroups = computed(() => {
+  if (!groupsData.value) return []
+  return groupsData.value.map((membership: any) => membership.group)
+})
+
+// Available users for nomination (fetched from group members - will be loaded by the modal)
+const availableUsers = ref<User[]>([])
+
+// Selection methods
+const toggleSelect = (electionId: string) => {
+  if (selectedIds.value.has(electionId)) {
+    selectedIds.value.delete(electionId)
+  } else {
+    selectedIds.value.add(electionId)
+  }
+  // Trigger reactivity
+  selectedIds.value = new Set(selectedIds.value)
+}
+
+const selectAllVisible = () => {
+  filteredElections.value.forEach((election: ElectionWithDetails) => {
+    selectedIds.value.add(election._id)
+  })
+  selectedIds.value = new Set(selectedIds.value)
+}
+
+const clearSelection = () => {
+  selectedIds.value.clear()
+  selectedIds.value = new Set()
+}
+
+// Load more elections
+const loadMore = () => {
+  if (isLoadingMore.value || !hasMoreElections.value) return
+  
+  isLoadingMore.value = true
+  currentPage.value++
+  
+  queryClient.invalidateQueries({ queryKey: ['elections', 'user', currentUserId] }).then(() => {
+    isLoadingMore.value = false
+  }).catch(() => {
+    isLoadingMore.value = false
+  })
+}
+
+// Bulk end election mutation
+const endMultipleElectionsMutation = useEndMultipleElectionsMutation()
+
+// Bulk end election handler
+const handleBulkEndElection = async () => {
+  if (isEndingMultiple.value) return
+  
+  const ids = Array.from(selectedIds.value)
+  isEndingMultiple.value = true
+  
+  try {
+    await endMultipleElectionsMutation.mutateAsync(ids)
+    selectedIds.value.clear()
+    selectedIds.value = new Set()
+    closeBulkEndModal()
+    showToast(`${ids.length} election(s) ended successfully`, 'success')
+    await loadElections()
+  } catch (error: any) {
+    showToast(error?.response?.data?.message || 'Failed to end elections', 'error')
+  } finally {
+    isEndingMultiple.value = false
+  }
+}
+
+// Open bulk end modal
+const openBulkEndElectionModal = () => {
+  isBulkEndModalOpen.value = true
+}
+
+// Close bulk end modal
+const closeBulkEndModal = () => {
+  isBulkEndModalOpen.value = false
+}
+
 // Methods
 const loadElections = async () => {
-  loading.value = true
-  try {
-    elections.value = await electionMockAPI.getElections()
-  } catch (error) {
-    showToast('Failed to load elections', 'error')
-  } finally {
-    loading.value = false
-  }
+  currentPage.value = 1
+  refetch()
 }
 
 const openCreateModal = () => {
@@ -315,6 +553,57 @@ const openCreateModal = () => {
 
 const closeCreateModal = () => {
   isCreateModalOpen.value = false
+}
+
+// Handle actions from election cards
+const handleCardAction = async (action: string, election: ElectionWithDetails) => {
+  switch (action) {
+    case 'view-details':
+      await openElectionDetail(election)
+      break
+    case 'cast-vote':
+      // Open vote modal with first position and its candidates
+      if (election.positions && election.positions.length > 0) {
+        // For card-level voting, we need to fetch full election details first
+        const fullElection = await fetchElectionById(election._id)
+        if (fullElection && fullElection.positions && fullElection.positions.length > 0) {
+          selectedElection.value = fullElection
+          const position = fullElection.positions[0]
+          selectedPositionId.value = position._id
+          selectedPositionName.value = position.position
+          selectedCandidates.value = position.candidates || []
+          isVoteModalOpen.value = true
+        }
+      } else {
+        showToast('No positions available for voting', 'error')
+      }
+      break
+    case 'add-position':
+      selectedElection.value = election
+      isPositionModalOpen.value = true
+      break
+    case 'nominate':
+      // Open nominate modal with first position
+      if (election.positions && election.positions.length > 0) {
+        const fullElection = await fetchElectionById(election._id)
+        if (fullElection) {
+          selectedElection.value = fullElection
+          const position = fullElection.positions[0]
+          selectedPositionId.value = position._id
+          selectedPositionName.value = position.position
+          isNominateModalOpen.value = true
+        }
+      } else {
+        showToast('No positions available for nomination', 'error')
+      }
+      break
+    case 'end-election':
+      selectedElection.value = election
+      isEndElectionModalOpen.value = true
+      break
+    default:
+      console.warn('Unknown action:', action)
+  }
 }
 
 const handleCreateElection = async (data: CreateElectionRequest) => {
@@ -332,19 +621,27 @@ const handleCreateElection = async (data: CreateElectionRequest) => {
 }
 
 const openElectionDetail = async (election: ElectionWithDetails) => {
-  selectedElection.value = election
+  loadingDetail.value = true
   isDetailModalOpen.value = true
   
-  // Load results if election has ended
-  if (election.isEnded || election.isActive) {
-    loadingDetail.value = true
-    try {
-      electionResults.value = await electionMockAPI.getElectionResults(election._id)
-    } catch (error) {
-      console.error('Failed to load election results:', error)
-    } finally {
-      loadingDetail.value = false
+  try {
+    // Fetch full election details with positions, candidates, and vote counts
+    const fullElection = await fetchElectionById(election._id)
+    if (fullElection) {
+      selectedElection.value = fullElection
+      // The getElectionById API already includes:
+      // - positions with candidates
+      // - vote counts per candidate
+      // - totalCandidates and totalVotes
+      // So we don't need a separate call for results
+      electionResults.value = null // Not needed anymore
     }
+  } catch (error) {
+    console.error('Failed to load election details:', error)
+    showToast('Failed to load election details', 'error')
+    closeDetailModal()
+  } finally {
+    loadingDetail.value = false
   }
 }
 
@@ -354,16 +651,12 @@ const closeDetailModal = () => {
   electionResults.value = null
 }
 
-const handleEndElection = async (election: ElectionWithDetails) => {
-  if (!confirm('Are you sure you want to end this election? This action cannot be undone.')) {
-    return
-  }
-  
+const handleEndElection = async (data: { electionId: string }) => {
   endingElection.value = true
   try {
-    await electionMockAPI.deleteElection(election._id)
+    await electionMockAPI.deleteElection(data.electionId)
     await loadElections()
-    closeDetailModal()
+    closeEndElectionModal()
     showToast('Election ended successfully', 'success')
   } catch (error) {
     showToast('Failed to end election', 'error')
@@ -374,6 +667,11 @@ const handleEndElection = async (election: ElectionWithDetails) => {
 
 const openAddPositionModal = () => {
   isPositionModalOpen.value = true
+}
+
+const openEndElectionModal = (election: ElectionWithDetails) => {
+  selectedElection.value = election
+  isEndElectionModalOpen.value = true
 }
 
 const closePositionModal = () => {
@@ -387,7 +685,7 @@ const handleCreatePosition = async (data: CreatePositionRequest) => {
     await loadElections()
     // Update selected election
     if (selectedElection.value?._id === data.electionId) {
-      selectedElection.value = elections.value.find(e => e._id === data.electionId) || null
+      selectedElection.value = electionsData.value.find((e: ElectionWithDetails) => e._id === data.electionId) || null
     }
     closePositionModal()
     showToast('Position created successfully!', 'success')
@@ -411,7 +709,7 @@ const handleNominateCandidate = async (data: NominateCandidateRequest) => {
     await loadElections()
     // Update selected election
     if (selectedElection.value?._id === data.electionId) {
-      selectedElection.value = elections.value.find(e => e._id === data.electionId) || null
+      selectedElection.value = electionsData.value.find((e: ElectionWithDetails) => e._id === data.electionId) || null
     }
     closeNominateModal()
     showToast('Candidate nominated successfully!', 'success')
@@ -434,6 +732,11 @@ const closeVoteModal = () => {
   isVoteModalOpen.value = false
   selectedPositionId.value = ''
   selectedCandidates.value = []
+}
+
+const closeEndElectionModal = () => {
+  isEndElectionModalOpen.value = false
+  selectedElection.value = null
 }
 
 const handleCastVote = async (data: VoteRequest) => {
@@ -459,7 +762,9 @@ const handleCastVote = async (data: VoteRequest) => {
 
 const clearFilters = () => {
   searchQuery.value = ''
+  debouncedSearchQuery.value = ''
   activeFilter.value = 'all'
+  currentPage.value = 1
 }
 
 const showToast = (message: string, type: 'success' | 'error' = 'success') => {
@@ -471,9 +776,11 @@ const showToast = (message: string, type: 'success' | 'error' = 'success') => {
   }, 3000)
 }
 
-// Lifecycle
-onMounted(() => {
-  loadElections()
+// Watch for filter changes to refetch and clear selection
+watch([activeFilter, debouncedSearchQuery], () => {
+  currentPage.value = 1
+  refetch()
+  clearSelection()
 })
 </script>
 
@@ -513,6 +820,37 @@ onMounted(() => {
   to {
     opacity: 0;
     transform: translateX(100px);
+  }
+}
+
+/* Slide down transitions */
+.slide-down-enter-active {
+  animation: slideDown 0.3s ease-out;
+}
+
+.slide-down-leave-active {
+  animation: slideUp 0.3s ease-in;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-20px);
   }
 }
 

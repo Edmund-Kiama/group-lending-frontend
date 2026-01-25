@@ -1,17 +1,32 @@
 <template>
   <div 
-    class="bg-surface rounded-xl border transition-all duration-300 cursor-pointer hover:shadow-lg group relative"
+    class="bg-surface rounded-xl border transition-all duration-300 hover:shadow-lg group relative"
     :class="[
       election.isEnded 
-        ? 'border-secondary/20 opacity-75 hover:opacity-100' 
+        ? 'border-secondary/20 opacity-75' 
         : 'border-secondary/30 hover:border-accent/50',
       isSelected ? 'ring-2 ring-accent border-accent' : ''
     ]"
-    @click="$emit('click', election)"
   >
-    <!-- Header with Group Info -->
-    <div class="p-4 border-b border-secondary/20 flex items-start justify-between">
-      <div class="flex items-center gap-3">
+   <div>
+     <!-- Header with Group Info -->
+     <div class="p-4 border-b border-secondary/20 flex items-start justify-between">
+      <div class="flex items-start gap-3">
+        <!-- Selection Checkbox -->
+        <div 
+          v-if="showSelection"
+          class="shrink-0"
+          @click.stop
+        >
+          <label class="flex items-center cursor-pointer select-none">
+            <input 
+              type="checkbox" 
+              :checked="isSelected"
+              @change="toggleSelect"
+              class="w-5 h-5 rounded border-secondary/30 text-accent focus:ring-accent cursor-pointer bg-background"
+            />
+          </label>
+        </div>
         <!-- Group Avatar -->
         <img 
           :src="groupAvatar" 
@@ -19,7 +34,7 @@
           class="w-12 h-12 rounded-xl object-cover ring-2 ring-background"
         />
         <div>
-          <h3 class="font-semibold text-primary group-hover:text-accent transition-colors">
+          <h3 class="font-semibold text-primary group-hover:text-accent transition-colors cursor-pointer" @click="$emit('click', election)">
             {{ groupName }}
           </h3>
           <p class="text-sm text-secondary">
@@ -39,7 +54,7 @@
     </div>
 
     <!-- Election Details -->
-    <div class="p-4 space-y-3">
+    <div class="p-4 space-y-3" @click="$emit('click', election)">
       <!-- Date Range -->
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
@@ -86,15 +101,76 @@
         <span>{{ election.isCreator ? 'Created by you' : 'Group election' }}</span>
       </div>
 
-      <!-- Action Button -->
-      <button
-        v-if="showActionButton"
-        @click.stop="$emit('action', election)"
-        class="px-3 py-1.5 bg-accent/10 text-accent hover:bg-accent/20 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
-      >
-        <i :class="actionIcon"></i>
-        {{ actionLabel }}
-      </button>
+      <!-- Action Buttons Dropdown -->
+      <div class="relative" v-if="hasActions">
+        <button
+          @click.stop="toggleActionsMenu"
+          class="px-3 py-1.5  text-secondary hover:text-accent rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5"
+        >
+          <i class="pi pi-ellipsis-v"></i>
+        
+        </button>
+
+        <!-- Dropdown Menu -->
+        <Transition name="dropdown">
+          <div 
+            v-if="showActionsMenu"
+            class="absolute right-7 top-0 mb-2 w-48 bg-background rounded-xl shadow-lg border border-secondary/20 py-2 z-10"
+          >
+           <!-- View Details (always visible) -->
+           <button
+              @click.stop="handleAction('view-details')"
+              class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-accent/10 flex items-center gap-2 transition-colors"
+            >
+              <i class="pi pi-eye text-accent"></i>
+              View Details
+            </button>
+            <!-- Cast Vote -->
+            <button
+              v-if="canCastVote"
+              @click.stop="handleAction('cast-vote')"
+              class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-accent/10 flex items-center gap-2 transition-colors"
+            >
+              <i class="pi pi-check-square text-green-600"></i>
+              Cast Vote
+            </button>
+
+               <!-- Nominate Candidate -->
+             <button
+              v-if="canNominate"
+              @click.stop="handleAction('nominate')"
+              class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-accent/10 flex items-center gap-2 transition-colors"
+            >
+              <i class="pi pi-user-plus text-purple-600"></i>
+              Nominate
+            </button>
+
+            <!-- Add Position -->
+            <button
+              v-if="canAddPosition"
+              @click.stop="handleAction('add-position')"
+              class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-accent/10 flex items-center gap-2 transition-colors"
+            >
+              <i class="pi pi-plus text-blue-600"></i>
+              Add Position
+            </button>
+
+         
+
+            <!-- End Election -->
+            <button
+              v-if="canEndElection"
+              @click.stop="handleAction('end-election')"
+              class="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors"
+            >
+              <i class="pi pi-stop-circle"></i>
+              End Election
+            </button>
+
+           
+          </div>
+        </Transition>
+      </div>
     </div>
 
     <!-- Active/Upcoming Indicator -->
@@ -103,68 +179,140 @@
       class="absolute top-4 right-4 w-3 h-3 rounded-full bg-green-500 animate-pulse"
       title="Election is active"
     ></div>
+   </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import type { ElectionWithDetails } from '../../../../lib/typings/index.typings'
 
 interface Props {
   election: ElectionWithDetails
   isSelected?: boolean
-  showActionButton?: boolean
-  actionLabel?: string
-  actionIcon?: string
+  showSelection?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   isSelected: false,
-  showActionButton: true,
-  actionLabel: 'View Details',
-  actionIcon: 'pi pi-eye'
+  showSelection: false
 })
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'click', election: ElectionWithDetails): void
-  (e: 'action', election: ElectionWithDetails): void
+  (e: 'action', action: string, election: ElectionWithDetails): void
+  (e: 'toggle-select', electionId: string): void
 }>()
+
+// State for actions dropdown
+const showActionsMenu = ref(false)
+let clickOutsideHandler: ((event: MouseEvent) => void) | null = null
+
+// Computed properties for action visibility
+const isActive = computed(() => props.election.status === 'active')
+const isUpcoming = computed(() => props.election.status === 'upcoming')
+const isEnded = computed(() => props.election.status === 'ended')
+
+const hasActions = computed(() => {
+  return props.election.isCreator || isActive.value
+})
+
+const canCastVote = computed(() => {
+  // Can cast vote if election is active
+  return isActive.value
+})
+
+const canAddPosition = computed(() => {
+  // Can add position if user is creator and election is not ended
+  return props.election.isCreator && !isEnded.value
+})
+
+const canNominate = computed(() => {
+  // Can nominate if election is active
+  return isActive.value
+})
+
+const canEndElection = computed(() => {
+  // Can end election if user is creator and election is not already ended
+  return props.election.isCreator && !isEnded.value
+})
+
+// Selection toggle handler
+const toggleSelect = () => {
+  emit('toggle-select', props.election._id)
+}
+
+// Methods
+const toggleActionsMenu = () => {
+  showActionsMenu.value = !showActionsMenu.value
+  
+  if (showActionsMenu.value) {
+    // Add click outside listener
+    clickOutsideHandler = (event: MouseEvent) => {
+      const target = event.target as HTMLElement
+      if (!target.closest('.relative')) {
+        showActionsMenu.value = false
+      }
+    }
+    document.addEventListener('click', clickOutsideHandler)
+  } else {
+    removeClickOutsideListener()
+  }
+}
+
+const handleAction = (action: string) => {
+  showActionsMenu.value = false
+  removeClickOutsideListener()
+  emit('action', action, props.election)
+}
+
+const removeClickOutsideListener = () => {
+  if (clickOutsideHandler) {
+    document.removeEventListener('click', clickOutsideHandler)
+    clickOutsideHandler = null
+  }
+}
+
+// Clean up on unmount
+onUnmounted(() => {
+  removeClickOutsideListener()
+})
 
 // Computed properties
 const groupName = computed(() => {
-  const group = props.election.groupDetails
+  const group = props.election.group
   return (group as any)?.name || 'Unknown Group'
 })
 
 const groupAvatar = computed(() => {
-  const group = props.election.groupDetails
+  const group = props.election.group
   return (group as any)?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(groupName.value)}&background=random`
 })
 
 const creatorName = computed(() => {
-  const creator = props.election.creatorDetails
+  const creator = props.election.created_by
   return (creator as any)?.name || 'Unknown'
 })
 
 const statusLabel = computed(() => {
-  if (props.election.isActive) return 'Active'
-  if (props.election.isUpcoming) return 'Upcoming'
-  if (props.election.isEnded) return 'Ended'
+  if (isActive.value) return 'Active'
+  if (isUpcoming.value) return 'Upcoming'
+  if (isEnded.value) return 'Ended'
   return 'Unknown'
 })
 
 const statusIcon = computed(() => {
-  if (props.election.isActive) return 'pi pi-check-circle'
-  if (props.election.isUpcoming) return 'pi pi-clock'
-  if (props.election.isEnded) return 'pi pi-lock'
+  if (isActive.value) return 'pi pi-check-circle'
+  if (isUpcoming.value) return 'pi pi-clock'
+  if (isEnded.value) return 'pi pi-lock'
   return 'pi pi-question'
 })
 
 const statusBadgeClass = computed(() => {
-  if (props.election.isActive) {
+  if (isActive.value) {
     return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
   }
-  if (props.election.isUpcoming) {
+  if (isUpcoming.value) {
     return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
   }
   return 'bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-400'
@@ -198,9 +346,42 @@ const timeRemaining = computed(() => {
 })
 
 const timeRemainingClass = computed(() => {
-  if (props.election.isEnded) return 'text-secondary'
-  if (props.election.isUpcoming) return 'text-blue-600 dark:text-blue-400'
+  if (isEnded.value) return 'text-secondary'
+  if (isUpcoming.value) return 'text-blue-600 dark:text-blue-400'
   return 'text-green-600 dark:text-green-400'
 })
 </script>
+
+<style scoped>
+/* Dropdown transition */
+.dropdown-enter-active {
+  animation: dropdownIn 0.2s ease-out;
+}
+
+.dropdown-leave-active {
+  animation: dropdownOut 0.15s ease-in;
+}
+
+@keyframes dropdownIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dropdownOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.95);
+  }
+}
+</style>
 

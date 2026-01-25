@@ -8,27 +8,31 @@
       isSelected ? 'ring-2 ring-accent border-accent' : ''
     ]"
   >
-    <!-- Selection Checkbox - Similar to notification page style -->
-    <div 
+
+  <div 
       v-if="showSelection"
-      class="shrink-0 mt-1"
+      class="absolute top-4 left-2 z-10 shrink-0"
       @click.stop
     >
       <label class="flex items-center cursor-pointer select-none">
         <input 
           type="checkbox" 
           :checked="isSelected"
-          @change="emit('toggle-select', meeting._id)"
+          @change="$emit('toggle-select', meeting._id)"
           class="w-5 h-5 rounded border-secondary/30 text-accent focus:ring-accent cursor-pointer bg-background"
         />
       </label>
     </div>
+   
 
     <!-- Card Content (click triggers meeting detail) -->
     <div @click="handleCardClick">
       <!-- Header with Group Info -->
       <div class="p-4 border-b border-secondary/20 flex items-start justify-between" :class="{ 'pl-0': showSelection }">
+        <!-- Selection Checkbox - Similar to notification page style -->
+ 
         <div class="flex items-start gap-3 flex-1 min-w-0">
+
           <!-- Group Avatar -->
           <img 
             :src="groupAvatar" 

@@ -29,6 +29,16 @@
 
         <!-- Content -->
         <div class="p-6 overflow-y-auto max-h-[calc(90vh-180px)]">
+          <!-- Loading State -->
+          <div v-if="loading" class="flex justify-center py-16">
+            <div class="flex flex-col items-center gap-4">
+              <i class="pi pi-spin pi-spinner text-4xl text-accent"></i>
+              <p class="text-secondary">Loading election details...</p>
+            </div>
+          </div>
+
+          <!-- Election Content -->
+          <template v-else>
           <!-- Status Badge -->
           <div class="flex justify-center mb-6">
             <span
@@ -186,10 +196,10 @@
             <ElectionResults
               v-if="election"
               :election="election"
-              :results="electionResults"
-              @view-details="$emit('view-candidate-results', $event)"
+              :results="electionResults || null"
             />
           </div>
+          </template>
         </div>
 
         <!-- Footer -->
@@ -275,6 +285,8 @@ const statusLabel = computed(() => {
     default: return 'Unknown'
   }
 })
+
+console.log(props.election)
 
 const statusIcon = computed(() => {
   if (!props.election) return 'pi pi-question'
