@@ -21,6 +21,13 @@
       </div>
       <div class="flex items-center justify-between p-3 bg-background rounded-lg">
         <span class="text-secondary flex items-center gap-2">
+          <i class="pi pi-phone"></i>
+          Phone
+        </span>
+        <span class="font-medium text-primary">{{ user.phone || 'Not provided' }}</span>
+      </div>
+      <div class="flex items-center justify-between p-3 bg-background rounded-lg">
+        <span class="text-secondary flex items-center gap-2">
           <i class="pi pi-shield"></i>
           Role
         </span>

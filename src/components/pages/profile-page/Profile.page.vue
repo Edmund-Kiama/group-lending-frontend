@@ -1,13 +1,39 @@
 <template>
   <div class="min-h-screen bg-background">
-    <!-- Main Container -->
-    <div class="w-full mx-auto">
+    <!-- Toast Notification -->
+    <NotificationToast 
+      :show="toast.show" 
+      :message="toast.message" 
+      :type="toast.type"
+    />
+
+    <!-- Loading State -->
+    <div v-if="isLoading" class="flex items-center justify-center min-h-screen">
+      <div class="text-center">
+        <i class="pi pi-spin pi-spinner text-4xl text-primary"></i>
+        <p class="mt-4 text-secondary">Loading profile...</p>
+      </div>
+    </div>
+
+    <!-- Error State -->
+    <div v-else-if="error" class="flex items-center justify-center min-h-screen">
+      <div class="text-center">
+        <i class="pi pi-exclamation-triangle text-4xl text-red-500"></i>
+        <p class="mt-4 text-secondary">Failed to load profile</p>
+        <button @click="handleRefetch" class="mt-4 px-4 py-2 bg-primary text-white rounded-lg">
+          Retry
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div v-else-if="profileData" class="w-full mx-auto">
       <!-- Profile Header -->
-      <ProfileHeader :user="user">
+      <ProfileHeader :user="profileData.data.user">
         <template #actions>
           <ProfileActions
             :is-dark="themeStore.isDark"
-            :unread-notifications="stats.unreadNotifications"
+            :unread-notifications="profileData.data.stats.unreadNotifications"
             @go-to-notifications="goToNotifications"
             @toggle-theme="toggleTheme"
             @go-to-settings="goToSettings"
@@ -20,22 +46,35 @@
       <div class="px-6 py-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Main Content -->
         <div class="lg:col-span-2 space-y-6">
-          <!-- About Section -->
-          <ProfileAbout>
+<!-- About Section -->
+          <ProfileAbout :user="profileData.data.user">
             <template #badges>
               <span class="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm">
                 <i class="pi pi-calendar mr-1"></i>
-                Member since {{ formatDate(user.createdAt) }}
+                Member since {{ formatDate(profileData.data.user.createdAt) }}
               </span>
-              <span class="px-3 py-1 bg-accent/10 text-accent rounded-full text-sm">
+              <span 
+                v-if="profileData.data.user.isVerified"
+                class="px-3 py-1 bg-accent/10 text-accent rounded-full text-sm"
+              >
                 <i class="pi pi-check-circle mr-1"></i>
                 Verified Account
               </span>
+              <button 
+                v-else
+                @click="verifyAccount"
+                :disabled="isVerifying"
+                class="px-3 py-1 bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 rounded-full text-sm hover:bg-amber-200 dark:hover:bg-amber-900/50 transition-colors flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <i v-if="isVerifying" class="pi pi-spin pi-spinner mr-1"></i>
+                <i v-else class="pi pi-exclamation-circle mr-1"></i>
+                {{ isVerifying ? 'Sending...' : 'Verify Account' }}
+              </button>
             </template>
           </ProfileAbout>
 
           <!-- User Information -->
-          <ProfileInfo :user="user" />
+          <ProfileInfo :user="profileData.data.user" />
 
           <!-- Group Statistics -->
           <ProfileStats
@@ -66,22 +105,22 @@
         <div class="sticky top-0 self-start mt-6 max-h-[calc(100vh-3rem)] overflow-y-auto pb-6 space-y-6">
           <!-- Notification Summary -->
           <ProfileNotificationSummary
-            :total="stats.totalNotifications"
-            :unread="stats.unreadNotifications"
-            :read="stats.readNotifications"
+            :total="profileData.data.stats.totalNotifications"
+            :unread="profileData.data.stats.unreadNotifications"
+            :read="profileData.data.stats.readNotifications"
             @view-all="goToNotifications"
           />
 
           <!-- Invite Statistics -->
           <ProfileInviteStats
-            :sent="stats.invitesSent"
-            :accepted="stats.invitesAccepted"
-            :declined="stats.invitesDeclined"
-            :pending="stats.invitesPending"
+            :sent="profileData.data.stats.invitesSent"
+            :accepted="profileData.data.stats.invitesAccepted"
+            :declined="profileData.data.stats.invitesDeclined"
+            :pending="profileData.data.stats.invitesPending"
           />
 
           <!-- Activity Summary -->
-          <ProfileActivitySummary :items="activityItems" />
+          <ProfileActivitySummary :items="profileData.data.activitySummary" />
 
           <!-- Quick Actions -->
           <ProfileQuickActions
@@ -101,12 +140,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, reactive } from 'vue'
 import { useRouter } from 'vue-router'
-import { currentUser } from '../../../lib/mockData'
 import type { User } from '../../../lib/typings/index.typings'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
+import { useUserProfile } from '@/lib/apis/user/get-user-profile.api'
+import { useRequestVerification } from '@/lib/apis/user/request-verification.api'
 
 // Import components
 import ProfileHeader from './_components/ProfileHeader.vue'
@@ -120,86 +160,65 @@ import ProfileActivitySummary from './_components/ProfileActivitySummary.vue'
 import ProfileQuickActions from './_components/ProfileQuickActions.vue'
 import ProfileLogout from './_components/ProfileLogout.vue'
 import ProfileDangerZone from './_components/ProfileDangerZone.vue'
+import NotificationToast from '@/components/pages/setting-page/_components/NotificationToast.vue'
 
 const router = useRouter()
 const themeStore = useThemeStore()
 const authStore = useAuthStore()
 
-// Use mock user data (in production, this would come from a store/API)
-const user = computed<User>(() => currentUser as User)
+// Fetch user profile from API
+const { data: profileData, isLoading, error, refetch } = useUserProfile()
 
-// Comprehensive statistics based on all backend models
-const stats = {
-  // Group stats
-  groupsJoined: 8,
-  groupsCreated: 3,
-  groupsAdminOf: 2,
-  groupsModeratorOf: 1,
-  
-  // Meeting stats
-  meetingsHosted: 5,
-  meetingsAttended: 12,
-  meetingsPending: 3,
-  meetingsDeclined: 2,
-  
-  // Election stats
-  electionsVoted: 7,
-  electionsWon: 2,
-  electionsActive: 1,
-  positionsApplied: 4,
-  
-  // Communication stats
-  messagesSent: 156,
-  chatsActive: 4,
-  groupsInvited: 15,
-  
-  // Notification stats
-  totalNotifications: 48,
-  unreadNotifications: 5,
-  readNotifications: 43,
-  
-  // Invite stats
-  invitesSent: 12,
-  invitesAccepted: 8,
-  invitesDeclined: 2,
-  invitesPending: 2
+// Toast state
+const toast = reactive({
+  show: false,
+  message: '',
+  type: 'success' as 'success' | 'error'
+})
+
+// Show toast notification
+const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+  toast.message = message
+  toast.type = type
+  toast.show = true
+  setTimeout(() => {
+    toast.show = false
+  }, 3000)
+}
+
+// Handle refetch for retry button
+const handleRefetch = () => {
+  refetch()
 }
 
 // Statistics Lists
 const groupStatsList = computed(() => [
-  { icon: 'pi pi-users', label: 'Groups Joined', value: stats.groupsJoined },
-  { icon: 'pi pi-plus-circle', label: 'Groups Created', value: stats.groupsCreated },
-  { icon: 'pi pi-shield', label: 'Admin Of', value: stats.groupsAdminOf },
-  { icon: 'pi pi-eye', label: 'Moderator Of', value: stats.groupsModeratorOf }
+  { icon: 'pi pi-users', label: 'Groups Joined', value: profileData.value?.data.stats.groupsJoined || 0 },
+  { icon: 'pi pi-plus-circle', label: 'Groups Created', value: profileData.value?.data.stats.groupsCreated || 0 },
+  { icon: 'pi pi-shield', label: 'Admin Of', value: profileData.value?.data.stats.groupsAdminOf || 0 },
+  { icon: 'pi pi-eye', label: 'Moderator Of', value: profileData.value?.data.stats.groupsModeratorOf || 0 }
 ])
 
 const meetingStatsList = computed(() => [
-  { icon: 'pi pi-calendar-plus', label: 'Hosted', value: stats.meetingsHosted },
-  { icon: 'pi pi-check-circle', label: 'Attended', value: stats.meetingsAttended },
-  { icon: 'pi pi-clock', label: 'Pending', value: stats.meetingsPending },
-  { icon: 'pi pi-times-circle', label: 'Declined', value: stats.meetingsDeclined }
+  { icon: 'pi pi-calendar-plus', label: 'Hosted', value: profileData.value?.data.stats.meetingsHosted || 0 },
+  { icon: 'pi pi-check-circle', label: 'Attended', value: profileData.value?.data.stats.meetingsAttended || 0 },
+  { icon: 'pi pi-clock', label: 'Pending', value: profileData.value?.data.stats.meetingsPending || 0 },
+  { icon: 'pi pi-times-circle', label: 'Declined', value: profileData.value?.data.stats.meetingsDeclined || 0 }
 ])
 
 const electionStatsList = computed(() => [
-  { icon: 'pi pi-check-square', label: 'Votes Cast', value: stats.electionsVoted },
-  { icon: 'pi pi-trophy', label: 'Elections Won', value: stats.electionsWon },
-  { icon: 'pi pi-bolt', label: 'Active', value: stats.electionsActive },
-  { icon: 'pi pi-file-edit', label: 'Positions', value: stats.positionsApplied }
+  { icon: 'pi pi-check-square', label: 'Votes Cast', value: profileData.value?.data.stats.electionsVoted || 0 },
+  { icon: 'pi pi-trophy', label: 'Elections Won', value: profileData.value?.data.stats.electionsWon || 0 },
+  { icon: 'pi pi-bolt', label: 'Active', value: profileData.value?.data.stats.electionsActive || 0 },
+  { icon: 'pi pi-file-edit', label: 'Positions', value: profileData.value?.data.stats.positionsApplied || 0 }
 ])
 
 const communicationStatsList = computed(() => [
-  { icon: 'pi pi-send', label: 'Messages Sent', value: stats.messagesSent },
-  { icon: 'pi pi-comments', label: 'Active Chats', value: stats.chatsActive },
-  { icon: 'pi pi-user-plus', label: 'Invited', value: stats.groupsInvited },
+  { icon: 'pi pi-send', label: 'Messages Sent', value: profileData.value?.data.stats.messagesSent || 0 },
+  { icon: 'pi pi-comments', label: 'Active Chats', value: profileData.value?.data.stats.chatsActive || 0 },
+  { icon: 'pi pi-user-plus', label: 'Invited', value: profileData.value?.data.stats.groupsInvited || 0 },
   { icon: 'pi pi-star', label: 'Favorites', value: 3 }
 ])
-
-// Activity items
-const activityItems = [
-  { label: 'Profile Completion', value: 85, color: 'bg-accent' },
-  { label: 'Group Participation', value: 75, color: 'bg-primary' },
-  { label: 'Voting Activity', value: 60, color: 'bg-green-500' }
-]
 
 // Quick actions
 const quickActions = [
@@ -267,6 +286,20 @@ const deleteAccount = () => {
   console.log('Delete account clicked')
   // In production, this would open a confirmation modal
 }
+
+const verifyAccount = () => {
+  mutateVerification()
+}
+
+const { mutate: mutateVerification, isPending: isVerifying } = useRequestVerification({
+  onSuccess: (data) => {
+    showToast(data.message, 'success')
+  },
+  onError: (error: any) => {
+    const errorMessage = error.response?.data?.message || 'Failed to send verification email'
+    showToast(errorMessage, 'error')
+  }
+})
 
 const handleQuickAction = (id: string) => {
   console.log('Quick action clicked:', id)

@@ -28,6 +28,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: false },
   },
   {
+    path: '/verify-email',
+    name: 'VerifyEmail',
+    component: () => import('../components/pages/verify-email-page/VerifyEmail.page.vue'),
+    meta: { requiresAuth: false },
+  },
+  {
     path: '/',
     name: 'Chat',
     component: () => import('../components/pages/chat-page/Chat.page.vue'),

@@ -13,6 +13,9 @@ export interface User {
   email?: string
   status?: 'online' | 'offline' | 'away'
   role?: 'admin' | 'member'
+  bio?: string
+  phone?: string
+  isVerified?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
 }
