@@ -57,7 +57,7 @@
     <div class="p-4 space-y-3" @click="$emit('click', election)">
       <!-- Date Range -->
       <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
+        <div class="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center shrink-0">
           <i class="pi pi-calendar text-accent"></i>
         </div>
         <div>
@@ -69,7 +69,7 @@
       </div>
 
       <!-- Stats -->
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-3 gap-3">
         <div class="p-3 bg-background rounded-lg border border-secondary/20">
           <div class="flex items-center gap-2">
             <i class="pi pi-users text-sm text-accent"></i>
@@ -83,6 +83,13 @@
             <span class="text-sm text-secondary">Votes</span>
           </div>
           <p class="text-xl font-bold text-primary mt-1">{{ election.totalVotes || 0 }}</p>
+        </div>
+        <div class="p-3 bg-background rounded-lg border border-secondary/20">
+          <div class="flex items-center gap-2">
+            <i class="pi pi-tag text-sm text-blue-500"></i>
+            <span class="text-sm text-secondary">Positions</span>
+          </div>
+          <p class="text-xl font-bold text-primary mt-1">{{ election.positionCount || 0 }}</p>
         </div>
       </div>
 
@@ -157,14 +164,14 @@
 
          
 
-            <!-- End Election -->
+            <!-- Delete Election -->
             <button
               v-if="canEndElection"
               @click.stop="handleAction('end-election')"
               class="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors"
             >
-              <i class="pi pi-stop-circle"></i>
-              End Election
+              <i class="pi pi-trash"></i>
+              Delete Election
             </button>
 
            
@@ -219,6 +226,7 @@ const hasActions = computed(() => {
 
 const canCastVote = computed(() => {
   // Can cast vote if election is active
+  // Note: Full positions check happens when opening the modal
   return isActive.value
 })
 

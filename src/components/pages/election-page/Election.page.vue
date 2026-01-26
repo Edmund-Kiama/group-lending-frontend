@@ -18,6 +18,7 @@
           v-model:active-filter="activeFilter"
           v-model:search-query="searchQuery"
           v-model:view="view"
+          :loading="isLoading"
           :show-create-button="true"
           :show-view-toggle="true"
           search-placeholder="Search by group name..."
@@ -182,27 +183,28 @@
 
     <!-- Nominate Candidate Modal -->
     <NominateCandidateModal
-      :is-open="isNominateModalOpen"
-      :position-id="selectedPositionId"
-      :election-id="selectedElection?._id || ''"
-      :position-name="selectedPositionName"
-      :available-users="availableUsers"
-      :loading="nominatingCandidate"
-      @close="closeNominateModal"
-      @submit="handleNominateCandidate"
-    />
+        :is-open="isNominateModalOpen"
+        :election-id="selectedElection?._id || ''"
+        :election-name="selectedElection?.name"
+        :positions="nominationPositionsList"
+        :members="nominationGroupMembersList"
+        :existing-candidates="nominationCandidatesList"
+        :loading="nominatingCandidate"
+        @close="closeNominateModal"
+        @nominate="handleNominateCandidate"
+      />
 
-    <!-- Vote Modal -->
-    <VoteModal
-      :is-open="isVoteModalOpen"
-      :position-id="selectedPositionId"
-      :position-name="selectedPositionName"
-      :election-id="selectedElection?._id || ''"
-      :candidates="selectedCandidates"
-      :loading="castingVote"
-      @close="closeVoteModal"
-      @submit="handleCastVote"
-    />
+   <!-- Vote Modal -->
+   <VoteModal
+        :is-open="isVoteModalOpen"
+        :election-id="selectedElection?._id || ''"
+        :election-name="selectedElection?.name"
+        :positions="selectedElection?.positions || []"
+        :candidates="allCandidatesFromPositions"
+        :loading="castingVote"
+        @close="closeVoteModal"
+        @vote="handleCastVote"
+      />
 
     <!-- Single End Election Modal -->
     <EndElectionModal
@@ -217,7 +219,7 @@
     <!-- Bulk End Election Confirmation Modal -->
     <ConfirmationModal
       :is-open="isBulkEndModalOpen"
-      title="End Multiple Elections"
+      title="Delete Multiple Elections"
       :message="bulkEndConfirmationMessage"
       :is-loading="isEndingMultiple"
       @close="closeBulkEndModal"
@@ -253,11 +255,20 @@ import type {
 } from '../../../lib/typings/index.typings'
 import { useUserElections } from '../../../lib/apis/election/list-user-elections.api'
 import { fetchElectionById } from '../../../lib/apis/election/get-election-by-id.api'
+import { fetchElectionPositions } from '../../../lib/apis/election/get-election-positions.api'
+import { fetchGroupUsers } from '../../../lib/apis/group/get-group-users.api'
+import { fetchElectionCandidates } from '../../../lib/apis/candidate/get-election-candidates.api'
 import { electionMockAPI } from '../../../lib/mockData'
 import { useUserGroups } from '../../../lib/apis/group/list-user-groups.api'
 import { useAuthStore } from '../../../stores/auth.store'
 import { useEndMultipleElectionsMutation } from '../../../lib/apis/election/end-election.api'
-import { debounce } from '../../../helper'
+import { useEndElectionMutation } from '../../../lib/apis/election/end-election.api'
+import { useCreateElectionMutation } from '../../../lib/apis/election/create-election.api'
+import { useCreatePositionMutation } from '../../../lib/apis/position/create-position.api'
+import { useNominateCandidateMutation } from '../../../lib/apis/candidate/nominate-candidate.api'
+import { useCastVoteMutation } from '../../../lib/apis/vote/cast-vote.api.ts'
+import { useCastBulkVoteMutation, type BulkVoteRequest } from '../../../lib/apis/vote/cast-bulk-vote.api.ts'
+// import { debounce } from '@/helper'
 import ElectionFilters from './_components/ElectionFilters.vue'
 import ElectionCard from './_components/ElectionCard.vue'
 import ElectionHeader from './_components/ElectionHeader.vue'
@@ -268,6 +279,7 @@ import NominateCandidateModal from './_components/NominateCandidateModal.vue'
 import VoteModal from './_components/VoteModal.vue'
 import EndElectionModal from '../group-details-page/_components/EndElectionModal.vue'
 import ConfirmationModal from '../invites-page/_components/ConfirmationModal.vue'
+import { debounce } from '@/helper'
 
 // Query Client
 const queryClient = useQueryClient()
@@ -343,7 +355,7 @@ const bulkEndConfirmationMessage = computed(() => {
   
   const moreText = count > 3 ? ` and ${count - 3} more` : ''
   
-  return `Are you sure you want to end ${count} election(s)? This action will permanently stop all voting and cannot be undone.\n\nElections: ${electionNames}${moreText}`
+  return `Are you sure you want to delete ${count} election(s)? This action will permanently stop all voting and cannot be undone.\n\nElections: ${electionNames}${moreText}`
 })
 
 // Check if an election can be ended (user is creator and not already ended)
@@ -468,7 +480,25 @@ const availableGroups = computed(() => {
 })
 
 // Available users for nomination (fetched from group members - will be loaded by the modal)
-const availableUsers = ref<User[]>([])
+const availableUsers = ref<any[]>([])
+
+// State for storing fetched nomination data
+const nominationPositionsList = ref<any[]>([])
+const nominationGroupMembersList = ref<any[]>([])
+const nominationCandidatesList = ref<any[]>([])
+const nominationLoading = ref(false)
+
+// Compute all candidates from all positions for VoteModal
+const allCandidatesFromPositions = computed(() => {
+  if (!selectedElection.value?.positions) return []
+  const allCandidates: any[] = []
+  selectedElection.value.positions.forEach((position) => {
+    if (position.candidates) {
+      allCandidates.push(...position.candidates)
+    }
+  })
+  return allCandidates
+})
 
 // Selection methods
 const toggleSelect = (electionId: string) => {
@@ -509,6 +539,24 @@ const loadMore = () => {
 
 // Bulk end election mutation
 const endMultipleElectionsMutation = useEndMultipleElectionsMutation()
+
+// Single end election mutation
+const endElectionMutation = useEndElectionMutation()
+
+// Create election mutation
+const createElectionMutation = useCreateElectionMutation()
+
+// Create position mutation
+const createPositionMutation = useCreatePositionMutation()
+
+// Nominate candidate mutation
+const nominateCandidateMutation = useNominateCandidateMutation()
+
+// Cast vote mutation
+const castVoteMutation = useCastVoteMutation()
+
+// Cast bulk vote mutation
+const castBulkVoteMutation = useCastBulkVoteMutation()
 
 // Bulk end election handler
 const handleBulkEndElection = async () => {
@@ -562,18 +610,12 @@ const handleCardAction = async (action: string, election: ElectionWithDetails) =
       await openElectionDetail(election)
       break
     case 'cast-vote':
-      // Open vote modal with first position and its candidates
-      if (election.positions && election.positions.length > 0) {
-        // For card-level voting, we need to fetch full election details first
-        const fullElection = await fetchElectionById(election._id)
-        if (fullElection && fullElection.positions && fullElection.positions.length > 0) {
-          selectedElection.value = fullElection
-          const position = fullElection.positions[0]
-          selectedPositionId.value = position._id
-          selectedPositionName.value = position.position
-          selectedCandidates.value = position.candidates || []
-          isVoteModalOpen.value = true
-        }
+      // For card-level voting, we need to fetch full election details first
+      // Note: election list API doesn't include positions, so we must fetch by ID
+      const fullElection = await fetchElectionById(election._id)
+      if (fullElection && fullElection.positions && fullElection.positions.length > 0) {
+        selectedElection.value = fullElection
+        isVoteModalOpen.value = true
       } else {
         showToast('No positions available for voting', 'error')
       }
@@ -583,18 +625,18 @@ const handleCardAction = async (action: string, election: ElectionWithDetails) =
       isPositionModalOpen.value = true
       break
     case 'nominate':
-      // Open nominate modal with first position
-      if (election.positions && election.positions.length > 0) {
-        const fullElection = await fetchElectionById(election._id)
-        if (fullElection) {
-          selectedElection.value = fullElection
-          const position = fullElection.positions[0]
+      // Open nominate modal - fetch full election details first
+      const fullNominationElection = await fetchElectionById(election._id)
+      if (fullNominationElection) {
+        selectedElection.value = fullNominationElection
+        if (fullNominationElection.positions && fullNominationElection.positions.length > 0) {
+          const position = fullNominationElection.positions[0]
           selectedPositionId.value = position._id
           selectedPositionName.value = position.position
-          isNominateModalOpen.value = true
         }
+        isNominateModalOpen.value = true
       } else {
-        showToast('No positions available for nomination', 'error')
+        showToast('Failed to load election details', 'error')
       }
       break
     case 'end-election':
@@ -609,12 +651,12 @@ const handleCardAction = async (action: string, election: ElectionWithDetails) =
 const handleCreateElection = async (data: CreateElectionRequest) => {
   creatingElection.value = true
   try {
-    await electionMockAPI.createElection(data)
+    await createElectionMutation.mutateAsync(data)
     await loadElections()
     closeCreateModal()
     showToast('Election created successfully!', 'success')
-  } catch (error) {
-    showToast('Failed to create election', 'error')
+  } catch (error: any) {
+    showToast(error?.response?.data?.message || 'Failed to create election', 'error')
   } finally {
     creatingElection.value = false
   }
@@ -654,12 +696,12 @@ const closeDetailModal = () => {
 const handleEndElection = async (data: { electionId: string }) => {
   endingElection.value = true
   try {
-    await electionMockAPI.deleteElection(data.electionId)
+    await endElectionMutation.mutateAsync(data.electionId)
     await loadElections()
     closeEndElectionModal()
     showToast('Election ended successfully', 'success')
-  } catch (error) {
-    showToast('Failed to end election', 'error')
+  } catch (error: any) {
+    showToast(error?.response?.data?.message || 'Failed to end election', 'error')
   } finally {
     endingElection.value = false
   }
@@ -681,7 +723,7 @@ const closePositionModal = () => {
 const handleCreatePosition = async (data: CreatePositionRequest) => {
   creatingPosition.value = true
   try {
-    await electionMockAPI.createPosition(data)
+    await createPositionMutation.mutateAsync(data)
     await loadElections()
     // Update selected election
     if (selectedElection.value?._id === data.electionId) {
@@ -689,8 +731,8 @@ const handleCreatePosition = async (data: CreatePositionRequest) => {
     }
     closePositionModal()
     showToast('Position created successfully!', 'success')
-  } catch (error) {
-    showToast('Failed to create position', 'error')
+  } catch (error: any) {
+    showToast(error?.response?.data?.message || 'Failed to create position', 'error')
   } finally {
     creatingPosition.value = false
   }
@@ -705,7 +747,7 @@ const closeNominateModal = () => {
 const handleNominateCandidate = async (data: NominateCandidateRequest) => {
   nominatingCandidate.value = true
   try {
-    await electionMockAPI.nominateCandidate(data)
+    await nominateCandidateMutation.mutateAsync(data)
     await loadElections()
     // Update selected election
     if (selectedElection.value?._id === data.electionId) {
@@ -713,8 +755,8 @@ const handleNominateCandidate = async (data: NominateCandidateRequest) => {
     }
     closeNominateModal()
     showToast('Candidate nominated successfully!', 'success')
-  } catch (error) {
-    showToast('Failed to nominate candidate', 'error')
+  } catch (error: any) {
+    showToast(error?.response?.data?.message || 'Failed to nominate candidate', 'error')
   } finally {
     nominatingCandidate.value = false
   }
@@ -739,22 +781,29 @@ const closeEndElectionModal = () => {
   selectedElection.value = null
 }
 
-const handleCastVote = async (data: VoteRequest) => {
+const handleCastVote = async (data: { electionId: string; votes: { positionId: string; candidateId: string }[] }) => {
   castingVote.value = true
   try {
-    const result = await electionMockAPI.castVote(data)
-    if (result.success) {
-      showToast('Vote cast successfully!', 'success')
-      closeVoteModal()
-      // Refresh election data
-      if (selectedElection.value) {
-        await openElectionDetail(selectedElection.value)
+    if (data.votes.length === 1) {
+      // Single vote - use the single vote API
+      const singleVoteData: VoteRequest = {
+        electionId: data.electionId,
+        candidateId: data.votes[0].candidateId,
+        positionId: data.votes[0].positionId,
       }
+      await castVoteMutation.mutateAsync(singleVoteData)
     } else {
-      showToast(result.message, 'error')
+      // Multiple votes - use the bulk vote API
+      const bulkVoteData: BulkVoteRequest = {
+        electionId: data.electionId,
+        votes: data.votes,
+      }
+      await castBulkVoteMutation.mutateAsync(bulkVoteData)
     }
-  } catch (error) {
-    showToast('Failed to cast vote', 'error')
+    showToast('Vote cast successfully!', 'success')
+    closeVoteModal()
+  } catch (error: any) {
+    showToast(error?.response?.data?.message || 'Failed to cast vote', 'error')
   } finally {
     castingVote.value = false
   }
@@ -781,6 +830,38 @@ watch([activeFilter, debouncedSearchQuery], () => {
   currentPage.value = 1
   refetch()
   clearSelection()
+})
+
+// Watch for nominate modal open state to fetch nomination data
+watch(isNominateModalOpen, async (isOpen) => {
+  if (isOpen && selectedElection.value?._id) {
+    nominationLoading.value = true
+    try {
+      // Fetch positions for the election
+      const positionsResult = await fetchElectionPositions(selectedElection.value._id)
+      nominationPositionsList.value = positionsResult
+      
+      // Fetch group members
+      const groupId = (selectedElection.value.group as any)?._id || (selectedElection.value.group as any)
+      if (groupId) {
+        const membersResult = await fetchGroupUsers(groupId)
+        nominationGroupMembersList.value = membersResult
+      }
+      
+      // Fetch existing candidates
+      const candidatesResult = await fetchElectionCandidates(selectedElection.value._id)
+      nominationCandidatesList.value = candidatesResult
+    } catch (err) {
+      console.error('Error fetching nomination data:', err)
+    } finally {
+      nominationLoading.value = false
+    }
+  } else if (!isOpen) {
+    // Clear nomination data when modal closes
+    nominationPositionsList.value = []
+    nominationGroupMembersList.value = []
+    nominationCandidatesList.value = []
+  }
 })
 </script>
 

@@ -102,9 +102,18 @@
         <div class="bg-popover/20 rounded-lg border border-muted p-4">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-medium text-primary">Members</h2>
-            <span class="px-2 py-1 bg-muted text-secondary text-xs rounded-full">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-1 bg-muted text-secondary text-xs rounded-full">
               {{ group.memberCount }}
             </span>
+            <button
+                    v-if="currentUser?.role === 'admin'"
+                    @click="openAddMembersModal"
+                    class="flex items-center gap-3 p-2 text-secondary hover:text-accent cursor-pointer transition-colors duration250 text-left"
+                  >
+                    <i class="pi pi-user-plus w-5 h-5"></i>
+                  </button>
+            </div>
           </div>
 
           <!-- Admin (Creator) -->
@@ -468,6 +477,17 @@
         @submit="handleCreatePosition"
       />
 
+       <!-- Add Members Modal -->
+    <AddMembersModal
+      :is-open="isAddMembersModalOpen"
+      :group-id="groupId"
+      :group-name="group?.name || ''"
+      :group-avatar="group?.avatar"
+      :loading="isAddingMembers"
+      @close="isAddMembersModalOpen = false"
+      @submit="handleAddMembers"
+    />
+
       <!-- Nominate Candidate Modal -->
       <NominateCandidateModal
         :is-open="showNominateModal"
@@ -558,10 +578,12 @@ import { useNominateCandidateMutation } from '../../../lib/apis/candidate/nomina
 import { fetchElectionCandidates } from '../../../lib/apis/candidate/get-election-candidates.api'
 import { useEndElectionMutation } from '../../../lib/apis/election/end-election.api'
 import { useCastVoteMutation } from '../../../lib/apis/vote/cast-vote.api'
+import { useCastBulkVoteMutation, type BulkVoteRequest } from '../../../lib/apis/vote/cast-bulk-vote.api'
 import { useElectionById, fetchElectionById } from '../../../lib/apis/election/get-election-by-id.api'
 import { useVotesByElection, fetchVotesByElection } from '../../../lib/apis/vote/get-votes-by-election.api'
 import { useMeetingResponseMutation } from '../../../lib/apis/meeting/meeting-response.api'
 import { useMeetingById, fetchMeetingById } from '../../../lib/apis/meeting/list-meeting-by-id.api'
+import { useAddMemberMutation } from '../../../lib/apis/group/add-member.api'
 import type { MeetingWithDetails } from '../../../lib/typings/index.typings'
 import CreatePositionModal from './_components/CreatePositionModal.vue'
 import NominateCandidateModal from './_components/NominateCandidateModal.vue'
@@ -569,6 +591,7 @@ import EndElectionModal from './_components/EndElectionModal.vue'
 import VoteModal from './_components/VoteModal.vue'
 import ElectionDetailModal from '../election-page/_components/ElectionDetailModal.vue'
 import MeetingDetailModal from './_components/MeetingDetailModal.vue'
+import AddMembersModal from './_components/AddMembersModal.vue'
 import { useAuthStore } from '@/stores/auth.store'
 
 const route = useRoute()
@@ -595,6 +618,13 @@ const activeMeetingMenu = ref<string | null>(null)
 const meetingRespondingId = ref<string | null>(null)
 const meetingRespondingAction = ref<'accept' | 'decline' | null>(null)
 const meetingDetailLoading = ref(false)
+
+// Add Members Modal state
+const isAddMembersModalOpen = ref(false)
+const isAddingMembers = ref(false)
+
+// Add member mutation
+const addMemberMutation = useAddMemberMutation()
 
 // Get group ID from route params
 const groupId = computed(() => route.params.groupId as string)
@@ -636,6 +666,9 @@ const endElectionMutation = useEndElectionMutation()
 
 // Cast vote mutation
 const castVoteMutation = useCastVoteMutation()
+
+// Cast bulk vote mutation
+const castBulkVoteMutation = useCastBulkVoteMutation()
 
 // Meeting response mutation
 const meetingResponseMutation = useMeetingResponseMutation()
@@ -1002,6 +1035,31 @@ const closeMeetingDetailModal = () => {
   selectedMeetingForDetail.value = null
 }
 
+// Open Add Members Modal
+const openAddMembersModal = () => {
+  isAddMembersModalOpen.value = true
+}
+
+// Handle add members
+const handleAddMembers = async (data: { groupId: string; userIds: string[] }) => {
+  isAddingMembers.value = true
+  try {
+    await addMemberMutation.mutateAsync({
+      groupId: data.groupId,
+      users: data.userIds
+    })
+    isAddMembersModalOpen.value = false
+    showToast('Member(s) added successfully', 'success')
+    // Invalidate group details query to refresh the members list
+    queryClient.invalidateQueries({ queryKey: ['group', groupId.value, 'details'] })
+  } catch (err) {
+    console.error('Error adding members:', err)
+    showToast('Failed to add member(s)', 'error')
+  } finally {
+    isAddingMembers.value = false
+  }
+}
+
 // Handle vote from election detail modal
 const handleVoteFromDetail = (data: { positionId: string; candidates: any[] }) => {
   const election = selectedElectionForDetail.value
@@ -1054,13 +1112,20 @@ const handleEndElectionFromDetail = (election: ElectionWithDetails) => {
 // Handle vote submit
 const handleVoteSubmit = async (data: { electionId: string; votes: { positionId: string; candidateId: string }[] }) => {
   try {
-    // Cast a vote for each position
-    for (const vote of data.votes) {
+    if (data.votes.length === 1) {
+      // Single vote - use the single vote API
       await castVoteMutation.mutateAsync({
         electionId: data.electionId,
-        candidateId: vote.candidateId,
-        positionId: vote.positionId
+        candidateId: data.votes[0].candidateId,
+        positionId: data.votes[0].positionId
       })
+    } else {
+      // Multiple votes - use the bulk vote API
+      const bulkVoteData: BulkVoteRequest = {
+        electionId: data.electionId,
+        votes: data.votes
+      }
+      await castBulkVoteMutation.mutateAsync(bulkVoteData)
     }
     showVoteModal.value = false
     selectedElectionForVote.value = null

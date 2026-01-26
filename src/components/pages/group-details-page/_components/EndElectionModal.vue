@@ -15,7 +15,7 @@
               <i class="pi pi-exclamation-triangle text-red-600 text-lg"></i>
             </div>
             <div>
-              <h2 class="text-xl font-bold text-primary">End Election</h2>
+              <h2 class="text-xl font-bold text-primary">Delete Election</h2>
               <p class="text-sm text-secondary">This action cannot be undone</p>
             </div>
           </div>
@@ -59,15 +59,15 @@
           <!-- Confirmation Text -->
           <div>
             <label class="block text-sm font-medium text-primary mb-2">
-              Type "END" to confirm <span class="text-red-500">*</span>
+              Type "DELETE" to confirm <span class="text-red-500">*</span>
             </label>
             <input
               v-model="confirmationText"
               type="text"
               required
-              placeholder="Type END"
+              placeholder="Type DELETE"
               class="w-full px-4 py-3 bg-background border border-secondary/30 rounded-xl text-primary focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-colors"
-              :class="{ 'border-red-500 focus:ring-red-500/50': confirmationText && confirmationText !== 'END' }"
+              :class="{ 'border-red-500 focus:ring-red-500/50': confirmationText && confirmationText !== 'DELETE' }"
             />
           </div>
         </div>
@@ -89,7 +89,7 @@
             <i v-if="loading" class="pi pi-spin pi-spinner"></i>
             <template v-else>
               <i class="pi pi-check"></i>
-              End Election
+              Delete Election
             </template>
           </button>
         </div>
@@ -122,7 +122,7 @@ const confirmationText = ref('')
 
 // Computed
 const isValidConfirmation = computed(() => {
-  return props.electionId && confirmationText.value === 'END'
+  return props.electionId && confirmationText.value === 'DELETE'
 })
 
 // Methods

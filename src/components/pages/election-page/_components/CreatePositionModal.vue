@@ -47,12 +47,9 @@
           </div>
 
           <!-- Election Info -->
-          <div v-if="election" class="p-3 bg-surface rounded-xl border border-secondary/20">
+          <div v-if="electionName" class="p-3 bg-surface rounded-xl border border-secondary/20">
             <p class="text-sm text-secondary">Creating position for:</p>
-            <p class="font-medium text-primary">{{ (election.groupDetails as any)?.name || 'Unknown Group' }}</p>
-            <p class="text-sm text-secondary mt-1">
-              {{ formatDate(election.date_from) }} - {{ formatDate(election.date_to) }}
-            </p>
+            <p class="font-medium text-primary">{{ electionName }}</p>
           </div>
         </form>
 
@@ -60,7 +57,8 @@
         <div class="px-6 py-4 border-t border-secondary/20 flex gap-3 justify-end">
           <button
             @click="close"
-            class="px-5 py-2.5 bg-background border border-secondary/30 text-secondary rounded-xl font-medium hover:border-accent/50 hover:text-primary transition-colors"
+            :disabled="loading"
+            class="px-5 py-2.5 bg-background border border-secondary/30 text-secondary rounded-xl font-medium hover:border-accent/50 hover:text-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Cancel
           </button>
@@ -87,7 +85,9 @@ import type { ElectionWithDetails, CreatePositionRequest } from '../../../../lib
 
 interface Props {
   isOpen: boolean
-  election: ElectionWithDetails | null
+  electionId: string
+  electionName?: string
+  groupId?: string
   loading?: boolean
 }
 
@@ -112,11 +112,11 @@ const isFormValid = computed(() => {
 
 // Methods
 const handleSubmit = () => {
-  if (!isFormValid.value || !props.election) return
+  if (!isFormValid.value || !props.electionId) return
 
   const data: CreatePositionRequest = {
     position: form.position.trim(),
-    electionId: props.election._id
+    electionId: props.electionId
   }
 
   emit('submit', data)
@@ -129,11 +129,6 @@ const close = () => {
 
 const resetForm = () => {
   form.position = ''
-}
-
-const formatDate = (date: string | Date): string => {
-  const d = new Date(date)
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 // Watch for modal open/close
