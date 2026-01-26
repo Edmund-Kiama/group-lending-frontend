@@ -35,7 +35,7 @@
           <div>
             <h1 class="text-3xl md:text-4xl font-bold text-primary">{{ user.name }}</h1>
             <p class="text-secondary mt-1">{{ user.email }}</p>
-            <div v-if="user.phone || user.bio" class="flex flex-col gap-1 mt-2 text-sm">
+            <!-- <div v-if="user.phone || user.bio" class="flex flex-col gap-1 mt-2 text-sm">
               <span v-if="user.phone" class="text-secondary flex items-center gap-1">
                 <i class="pi pi-phone text-xs"></i>
                 {{ user.phone }}
@@ -43,7 +43,7 @@
               <p v-if="user.bio" class="text-secondary italic">
                 {{ truncateBio(user.bio, 80) }}
               </p>
-            </div>
+            </div> -->
             <div class="flex items-center gap-2 mt-2">
               <span 
                 class="px-3 py-1 rounded-full text-sm font-medium"

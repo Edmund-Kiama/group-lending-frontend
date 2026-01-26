@@ -136,17 +136,28 @@
         </div>
       </div>
     </div>
+
+    <!-- Edit Profile Modal -->
+    <EditProfileModal
+      ref="editProfileModalRef"
+      :is-open="isEditModalOpen"
+      :user="profileData?.data.user || null"
+      :is-loading="isUpdatingProfile"
+      @close="closeEditModal"
+      @submit="handleEditProfile"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { User } from '../../../lib/typings/index.typings'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
 import { useUserProfile } from '@/lib/apis/user/get-user-profile.api'
 import { useRequestVerification } from '@/lib/apis/user/request-verification.api'
+import { useUpdateProfile, type EditProfileFormData } from '@/lib/apis/user/update-profile.api'
 
 // Import components
 import ProfileHeader from './_components/ProfileHeader.vue'
@@ -161,6 +172,7 @@ import ProfileQuickActions from './_components/ProfileQuickActions.vue'
 import ProfileLogout from './_components/ProfileLogout.vue'
 import ProfileDangerZone from './_components/ProfileDangerZone.vue'
 import NotificationToast from '@/components/pages/setting-page/_components/NotificationToast.vue'
+import EditProfileModal from './_components/EditProfileModal.vue'
 
 const router = useRouter()
 const themeStore = useThemeStore()
@@ -175,6 +187,11 @@ const toast = reactive({
   message: '',
   type: 'success' as 'success' | 'error'
 })
+
+// Edit modal state
+const isEditModalOpen = ref(false)
+const isUpdatingProfile = ref(false)
+const editProfileModalRef = ref<InstanceType<typeof EditProfileModal> | null>(null)
 
 // Show toast notification
 const showToast = (message: string, type: 'success' | 'error' = 'success') => {
@@ -278,8 +295,16 @@ const logout = () => {
 }
 
 const editProfile = () => {
-  console.log('Edit profile clicked')
-  // In production, this would open a modal or navigate to edit page
+  isEditModalOpen.value = true
+}
+
+const closeEditModal = () => {
+  isEditModalOpen.value = false
+}
+
+const handleEditProfile = (data: EditProfileFormData) => {
+  isUpdatingProfile.value = true
+  mutateUpdateProfile(data)
 }
 
 const deleteAccount = () => {
@@ -298,6 +323,21 @@ const { mutate: mutateVerification, isPending: isVerifying } = useRequestVerific
   onError: (error: any) => {
     const errorMessage = error.response?.data?.message || 'Failed to send verification email'
     showToast(errorMessage, 'error')
+  }
+})
+
+const { mutate: mutateUpdateProfile } = useUpdateProfile({
+  onSuccess: (data) => {
+    isUpdatingProfile.value = false
+    isEditModalOpen.value = false
+    // Show toast in modal
+    editProfileModalRef.value?.showToastMessage(data.message || 'Profile updated successfully', 'success')
+  },
+  onError: (error: any) => {
+    isUpdatingProfile.value = false
+    const errorMessage = error.response?.data?.message || 'Failed to update profile'
+    // Show toast in modal
+    editProfileModalRef.value?.showToastMessage(errorMessage, 'error')
   }
 })
 
