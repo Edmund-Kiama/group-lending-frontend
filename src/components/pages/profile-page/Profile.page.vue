@@ -132,7 +132,46 @@
           <ProfileLogout @logout="logout" />
 
           <!-- Danger Zone -->
-          <ProfileDangerZone @delete-account="deleteAccount" />
+          <ProfileDangerZone @delete-account="showDeleteConfirmation" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Delete Account Confirmation Modal -->
+    <div v-if="isDeleteModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div class="bg-surface rounded-xl p-6 shadow-xl max-w-md w-full mx-4">
+        <div class="flex items-center gap-4 mb-4">
+          <div class="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center">
+            <i class="pi pi-exclamation-triangle text-destructive text-xl"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-semibold text-text-primary">Delete Account</h3>
+            <p class="text-sm text-text-secondary">This action cannot be undone</p>
+          </div>
+        </div>
+        
+        <p class="text-text-secondary mb-6">
+          Are you sure you want to delete your account? All your data will be permanently removed. 
+          You will be logged out immediately after deletion.
+        </p>
+        
+        <div class="flex gap-3 justify-end">
+          <button 
+            @click="closeDeleteModal"
+            :disabled="isDeleting"
+            class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg font-medium hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Cancel
+          </button>
+          <button 
+            @click="confirmDeleteAccount"
+            :disabled="isDeleting"
+            class="px-4 py-2 bg-destructive text-white rounded-lg font-medium hover:bg-red-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          >
+            <i v-if="isDeleting" class="pi pi-spin pi-spinner"></i>
+            <i v-else class="pi pi-trash"></i>
+            {{ isDeleting ? 'Deleting...' : 'Delete Account' }}
+          </button>
         </div>
       </div>
     </div>
@@ -206,6 +245,7 @@ import { useCreateGroupMutation } from '@/lib/apis/group/create-group.api'
 import { useUserGroups } from '@/lib/apis/group/list-user-groups.api'
 import { useCreateMeetingMutation } from '@/lib/apis/meeting/create-meeting.api'
 import { useCreateElectionMutation } from '@/lib/apis/election/create-election.api'
+import { useSoftDeleteUserMutation } from '@/lib/apis/soft-deletes/soft-delete-user.api'
 import type { Group, MeetingTime, CreateElectionRequest } from '../../../lib/typings/index.typings'
 
 const router = useRouter()
@@ -234,6 +274,10 @@ const createGroupModalRef = ref<InstanceType<typeof CreateGroupModal> | null>(nu
 // Schedule Meeting modal state
 const isScheduleMeetingModalOpen = ref(false)
 const isCreatingMeeting = ref(false)
+
+// Delete Account modal state
+const isDeleteModalOpen = ref(false)
+const isDeleting = ref(false)
 
 // Create Election modal state
 const isCreateElectionModalOpen = ref(false)
@@ -403,10 +447,48 @@ const handleCreateGroup = (data: { name: string; description: string }) => {
   mutateCreateGroup(data)
 }
 
-const deleteAccount = () => {
-  console.log('Delete account clicked')
-  // In production, this would open a confirmation modal
+// Delete Account functions
+const showDeleteConfirmation = () => {
+  isDeleteModalOpen.value = true
 }
+
+const closeDeleteModal = () => {
+  isDeleteModalOpen.value = false
+}
+
+const confirmDeleteAccount = () => {
+  const currentUser = authStore.getUser()
+  const userId = currentUser?._id
+  
+  if (!userId) {
+    showToast('Unable to get user information', 'error')
+    return
+  }
+  
+  isDeleting.value = true
+  
+  softDeleteUserMutation.mutate(userId, {
+    onSuccess: (data) => {
+      isDeleting.value = false
+      isDeleteModalOpen.value = false
+      showToast(data.message || 'Account deleted successfully', 'success')
+      
+      // Log out the user after successful deletion
+      setTimeout(() => {
+        authStore.logout()
+        router.push('/login')
+      }, 1500)
+    },
+    onError: (error: any) => {
+      isDeleting.value = false
+      const errorMessage = error.response?.data?.message || 'Failed to delete account'
+      showToast(errorMessage, 'error')
+    }
+  })
+}
+
+// Soft delete user mutation
+const softDeleteUserMutation = useSoftDeleteUserMutation()
 
 const verifyAccount = () => {
   mutateVerification()

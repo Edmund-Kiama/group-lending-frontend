@@ -4,7 +4,7 @@ import type { DeleteUserResponse } from '@/lib/typings/index.typings'
 import type { ObjectId } from '@/lib/typings/index.typings'
 
 const deleteUser = async (userId: ObjectId): Promise<DeleteUserResponse> => {
-  const { data } = await http.delete<DeleteUserResponse>(`/user/${userId}`)
+  const { data } = await http.delete<DeleteUserResponse>(`/user/soft-delete/${userId}`)
   return data
 }
 

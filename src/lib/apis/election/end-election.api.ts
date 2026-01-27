@@ -3,7 +3,7 @@ import { http } from '../http'
 import type { EndElectionResponse, ObjectId } from '@/lib/typings/index.typings'
 
 const endElection = async (electionId: ObjectId): Promise<EndElectionResponse> => {
-  const { data } = await http.delete<EndElectionResponse>(`/election/${electionId}`)
+  const { data } = await http.delete<EndElectionResponse>(`/election/soft-delete/${electionId}`)
   return data
 }
 

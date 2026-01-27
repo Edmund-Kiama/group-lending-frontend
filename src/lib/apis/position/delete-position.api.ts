@@ -3,7 +3,7 @@ import { http } from '../http'
 import type { DeletePositionResponse, ObjectId } from '@/lib/typings/index.typings'
 
 const deletePosition = async (positionId: ObjectId): Promise<DeletePositionResponse> => {
-  const { data } = await http.delete<DeletePositionResponse>(`/position/${positionId}`)
+  const { data } = await http.delete<DeletePositionResponse>(`/position/soft-delete/${positionId}`)
   return data
 }
 

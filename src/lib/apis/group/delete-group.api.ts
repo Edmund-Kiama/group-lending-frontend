@@ -4,7 +4,7 @@ import type { DeleteGroupResponse } from '@/lib/typings/index.typings'
 import type { ObjectId } from '@/lib/typings/index.typings'
 
 const deleteGroup = async (groupId: ObjectId): Promise<DeleteGroupResponse> => {
-  const { data } = await http.delete<DeleteGroupResponse>(`/group/${groupId}`)
+  const { data } = await http.delete<DeleteGroupResponse>(`/group/soft-delete/${groupId}`)
   return data
 }
 

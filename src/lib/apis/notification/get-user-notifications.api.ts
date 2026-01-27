@@ -100,7 +100,7 @@ const toggleNotificationReadStatus = async (
   return response.data
 }
 
-// API function to delete a single notification
+// API function to delete a single notification (soft delete)
 const deleteNotification = async (
   notificationId: string,
 ): Promise<{
@@ -112,11 +112,11 @@ const deleteNotification = async (
     success: boolean
     message: string
     data: { _id: string }
-  }>('/notification/' + notificationId)
+  }>('/notification/user/soft-delete/' + notificationId)
   return response.data
 }
 
-// API function to delete multiple notifications
+// API function to delete multiple notifications (soft delete)
 const deleteMultipleNotifications = async (
   notificationIds: string[],
 ): Promise<{
@@ -128,7 +128,7 @@ const deleteMultipleNotifications = async (
     success: boolean
     message: string
     deletedCount: number
-  }>('/notification/user/delete-multiple', { data: { notificationIds } })
+  }>('/notification/user/soft-delete-multiple', { data: { notificationIds } })
   return response.data
 }
 
