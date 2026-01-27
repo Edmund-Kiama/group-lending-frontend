@@ -16,10 +16,12 @@
         </div>
         <button 
           @click="emit('toggleTheme')"
-          class="px-6 py-3 bg-accent/10 text-accent rounded-lg font-medium hover:bg-accent/20 transition-colors flex items-center gap-2"
+          :disabled="isLoading"
+          class="px-6 py-3 bg-accent/10 text-accent rounded-lg font-medium hover:bg-accent/20 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <i :class="isDark ? 'pi pi-sun' : 'pi pi-moon'"></i>
-          Switch to {{ isDark ? 'Light' : 'Dark' }}
+          <i v-if="isLoading" class="pi pi-spin pi-spinner"></i>
+          <i v-else :class="isDark ? 'pi pi-sun' : 'pi pi-moon'"></i>
+          {{ isLoading ? 'Saving...' : 'Switch to ' + (isDark ? 'Light' : 'Dark') }}
         </button>
       </div>
 
@@ -30,7 +32,8 @@
             v-for="color in accentColors" 
             :key="color.value"
             @click="selectColor(color.value)"
-            class="w-10 h-10 rounded-full flex items-center justify-center transition-transform hover:scale-110"
+            :disabled="isLoading"
+            class="w-10 h-10 rounded-full flex items-center justify-center transition-transform hover:scale-110 disabled:opacity-50 disabled:cursor-not-allowed"
             :class="selectedColor === color.value ? 'ring-2 ring-offset-2 ring-primary' : ''"
             :style="{ backgroundColor: color.hex }"
             type="button"
@@ -54,9 +57,12 @@
 interface Props {
   isDark: boolean
   selectedColor: string
+  isLoading?: boolean
 }
 
-defineProps<Props>()
+withDefaults(defineProps<Props>(), {
+  isLoading: false
+})
 
 const emit = defineEmits<{
   (e: 'toggleTheme'): void
@@ -64,12 +70,12 @@ const emit = defineEmits<{
 }>()
 
 const accentColors = [
-  { value: 'purple', hex: '#7c3aed' },
-  { value: 'blue', hex: '#2563eb' },
-  { value: 'green', hex: '#059669' },
-  { value: 'orange', hex: '#ea580c' },
-  { value: 'red', hex: '#dc2626' },
-  { value: 'pink', hex: '#db2777' }
+  { value: 'purple', hex: '#8b5cf6' },
+  { value: 'blue', hex: '#3b82f6' },
+  { value: 'green', hex: '#10b981' },
+  { value: 'orange', hex: '#f97316' },
+  { value: 'red', hex: '#ef4444' },
+  { value: 'pink', hex: '#ec4899' }
 ]
 
 const selectColor = (color: string) => {

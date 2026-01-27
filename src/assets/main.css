@@ -17,8 +17,8 @@
   --color-greenbutton: hsl(142.1 70% 45%); 
   --color-greenbutton-foreground: hsl(0 0% 100%);
   
-  /* WhatsApp Accent Green */
-  --color-accent: hsl(142.1 70% 45%);
+  /* Dynamic Accent Color - set by JS based on user preference */
+  --color-accent: var(--color-accent-dynamic, hsl(142.1 70% 45%));
   --color-accent-foreground: hsl(142.1 35% 60%);
 
     /* WhatsApp Accent Green */
@@ -33,7 +33,7 @@
   
   --color-border: hsl(223 20% 90%);
   --color-input: hsl(223 20% 90%);
-  --color-ring: hsl(142.1 70% 45%);
+  --color-ring: var(--color-accent-dynamic, hsl(142.1 70% 45%));
 
   --radius-lg: 0.5rem;
   --radius-md: calc(0.5rem - 2px);
@@ -90,11 +90,11 @@
       --color-secondary: hsl(0 0% 55%);
       --color-secondary-foreground: hsl(0 0% 98%);
   
-      /* WhatsApp Green: Slightly more vibrant for dark mode contrast */
-      --color-greenbutton: hsl(142.1 70% 50%);
+      /* Dynamic Accent Color - still uses the same dynamic variable for consistency */
+      --color-greenbutton: var(--color-accent-dynamic, hsl(142.1 70% 50%));
       --color-greenbutton-foreground: hsl(0 0% 100%);
   
-      --color-accent: hsl(142.1 70% 50%);
+      --color-accent: var(--color-accent-dynamic, hsl(142.1 70% 50%));
       --color-accent-foreground: hsl(0 0% 100%);
   
       /* Popover/Cards: Slightly lighter than the background to create elevation */
@@ -106,7 +106,7 @@
   
       --color-border: hsl(233 15% 25%);
       --color-input: hsl(233 15% 25%);
-      --color-ring: hsl(142.1 70% 50%);
+      --color-ring: var(--color-accent-dynamic, hsl(142.1 70% 50%));
     }
   
 

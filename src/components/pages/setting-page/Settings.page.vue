@@ -57,9 +57,10 @@
           <ThemeSettings
             v-show="activeSection === 'theme'"
             :is-dark="themeStore.isDark"
-            :selected-color="selectedAccentColor"
-            @toggleTheme="toggleTheme"
-            @selectColor="selectAccentColor"
+            :selected-color="themeStore.accentColor"
+            :is-loading="themeStore.isLoading"
+            @toggleTheme="themeStore.toggleTheme()"
+            @selectColor="themeStore.setAccentColor($event)"
           />
 
           <!-- Danger Zone -->
@@ -216,17 +217,15 @@ const privacyForm = reactive({
   showActivityStatus: authStore.user?.privacySettings?.showActivityStatus ?? false
 })
 
-// Accent colors
+// Accent colors - defined for reference, but theme is managed via themeStore
 const accentColors = [
-  { value: 'purple', hex: '#7c3aed' },
-  { value: 'blue', hex: '#2563eb' },
-  { value: 'green', hex: '#059669' },
-  { value: 'orange', hex: '#ea580c' },
-  { value: 'red', hex: '#dc2626' },
-  { value: 'pink', hex: '#db2777' }
+  { value: 'purple', hex: '#8b5cf6' },
+  { value: 'blue', hex: '#3b82f6' },
+  { value: 'green', hex: '#10b981' },
+  { value: 'orange', hex: '#f97316' },
+  { value: 'red', hex: '#ef4444' },
+  { value: 'pink', hex: '#ec4899' }
 ]
-
-const selectedAccentColor = ref('purple')
 
 // Delete modal
 const showDeleteModal = ref(false)
@@ -358,17 +357,6 @@ const savePrivacy = async () => {
   }
 }
 
-// Theme actions
-const toggleTheme = () => {
-  themeStore.toggleTheme()
-}
-
-const selectAccentColor = (color: string) => {
-  selectedAccentColor.value = color
-  // In production, this would update the theme store
-  console.log('Selected accent color:', color)
-}
-
 // Delete account
 const deleteAccount = () => {
   if (deleteConfirmation.value !== 'DELETE') {
@@ -380,6 +368,11 @@ const deleteAccount = () => {
   router.push('/login')
   showToast('Account deleted successfully', 'success')
 }
+
+// Load theme preferences from user on mount
+onMounted(() => {
+  themeStore.loadFromUser()
+})
 
 // Watch for user changes and update profile form
 watch(() => authStore.user, (newUser) => {

@@ -222,8 +222,8 @@ const filterTabs = computed(() => {
     { id: 'all', label: 'All', icon: 'pi pi-list', count: c.total || 0 },
     { id: 'unread', label: 'Unread', icon: 'pi pi-envelope', count: c.unread || 0 },
     { id: 'group', label: 'Groups', icon: 'pi pi-users', count: c.group || 0 },
-    { id: 'meeting', label: 'Meetings', icon: 'pi pi-calendar', count: c.meeting || 0 },
-    { id: 'election', label: 'Elections', icon: 'pi pi-vote', count: c.election || 0 },
+    { id: 'meeting', label: 'Meetings', icon: 'pi pi-calendar-clock', count: c.meeting || 0 },
+    { id: 'election', label: 'Elections', icon: 'pi pi-check-square', count: c.election || 0 },
     { id: 'system', label: 'System', icon: 'pi pi-cog', count: c.system || 0 }
   ]
 })
