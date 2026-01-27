@@ -10,10 +10,17 @@
       <div class="flex flex-col items-center gap-4">
         <div class="relative">
           <img 
-            :src="profileForm.avatar || user.avatar" 
+            v-if="profileForm.avatar"
+            :src="profileForm.avatar" 
             :alt="profileForm.name"
             class="w-32 h-32 rounded-full border-4 border-secondary/20 shadow-lg bg-surface"
           />
+          <div 
+            v-else
+            class="w-32 h-32 rounded-full border-4 border-secondary/20 shadow-lg bg-accent flex items-center justify-center text-primary font-bold text-3xl"
+          >
+            {{ getInitials(profileForm.name) }}
+          </div>
           <button 
             @click="triggerAvatarUpload"
             class="absolute bottom-0 right-0 w-10 h-10 bg-accent text-primary rounded-full flex items-center justify-center shadow-md hover:bg-accent/90 transition-colors"
@@ -47,7 +54,9 @@
           <input 
             v-model="profileForm.email"
             type="email"
-            class="w-full px-4 py-3 bg-background border border-secondary/30 rounded-lg text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-colors"
+            readonly
+            disabled
+            class="w-full px-4 py-3 bg-background/50 border border-secondary/30 rounded-lg text-secondary cursor-not-allowed"
             placeholder="Enter your email"
           />
         </div>
@@ -126,6 +135,16 @@ const roleBadgeClass = computed(() => {
 
 const triggerAvatarUpload = () => {
   avatarInput.value?.click()
+}
+
+const getInitials = (name: string): string => {
+  if (!name) return '?'
+  return name
+    .split(' ')
+    .map(part => part[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2)
 }
 
 const handleAvatarChange = (event: Event) => {

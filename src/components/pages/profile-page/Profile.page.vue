@@ -154,6 +154,24 @@
       @close="closeCreateGroupModal"
       @created="handleCreateGroup"
     />
+
+    <!-- Schedule Meeting Modal -->
+    <CreateMeetingModal
+      :is-open="isScheduleMeetingModalOpen"
+      :groups="availableGroups"
+      :loading="isCreatingMeeting"
+      @close="closeScheduleMeetingModal"
+      @submit="handleCreateMeeting"
+    />
+
+    <!-- Create Election Modal -->
+    <CreateElectionModal
+      :is-open="isCreateElectionModalOpen"
+      :groups="availableGroups"
+      :loading="isCreatingElection"
+      @close="closeCreateElectionModal"
+      @submit="handleCreateElection"
+    />
   </div>
 </template>
 
@@ -182,7 +200,13 @@ import ProfileDangerZone from './_components/ProfileDangerZone.vue'
 import NotificationToast from '@/components/pages/setting-page/_components/NotificationToast.vue'
 import EditProfileModal from './_components/EditProfileModal.vue'
 import CreateGroupModal from './_components/CreateGroupModal.vue'
+import CreateMeetingModal from '../meeting-page/_components/CreateMeetingModal.vue'
+import CreateElectionModal from '../election-page/_components/CreateElectionModal.vue'
 import { useCreateGroupMutation } from '@/lib/apis/group/create-group.api'
+import { useUserGroups } from '@/lib/apis/group/list-user-groups.api'
+import { useCreateMeetingMutation } from '@/lib/apis/meeting/create-meeting.api'
+import { useCreateElectionMutation } from '@/lib/apis/election/create-election.api'
+import type { Group, MeetingTime, CreateElectionRequest } from '../../../lib/typings/index.typings'
 
 const router = useRouter()
 const themeStore = useThemeStore()
@@ -206,6 +230,27 @@ const editProfileModalRef = ref<InstanceType<typeof EditProfileModal> | null>(nu
 // Create Group modal state
 const isCreateGroupModalOpen = ref(false)
 const createGroupModalRef = ref<InstanceType<typeof CreateGroupModal> | null>(null)
+
+// Schedule Meeting modal state
+const isScheduleMeetingModalOpen = ref(false)
+const isCreatingMeeting = ref(false)
+
+// Create Election modal state
+const isCreateElectionModalOpen = ref(false)
+const isCreatingElection = ref(false)
+
+// Get current user ID
+const currentUser = authStore.getUser()
+const currentUserId = currentUser._id
+
+// Fetch user's groups for schedule meeting modal
+const { data: groupsData } = useUserGroups(currentUserId)
+
+// Transform UserGroupMembership[] to Group[]
+const availableGroups = computed<Group[]>(() => {
+  if (!groupsData.value) return []
+  return groupsData.value.map((membership: any) => membership.group)
+})
 
 // Show toast notification
 const showToast = (message: string, type: 'success' | 'error' = 'success') => {
@@ -262,21 +307,15 @@ const quickActions = [
   { 
     id: 'schedule-meeting', 
     label: 'Schedule Meeting', 
-    icon: 'pi pi-calendar-plus',
+    icon: 'pi pi-calendar-clock',
     class: 'bg-primary/10 text-primary hover:bg-primary/20'
   },
   { 
-    id: 'nominate', 
-    label: 'Nominate for Election', 
-    icon: 'pi pi-vote',
+    id: 'create-election', 
+    label: 'Create Election', 
+    icon: 'pi pi-check-square',
     class: 'bg-green-500/10 text-green-600 dark:text-green-400 hover:bg-green-500/20'
   },
-  { 
-    id: 'export-data', 
-    label: 'Export Data', 
-    icon: 'pi pi-download',
-    class: 'border border-secondary/30 text-secondary hover:border-accent hover:text-accent'
-  }
 ]
 
 // Format date helper
@@ -318,6 +357,36 @@ const closeEditModal = () => {
 
 const closeCreateGroupModal = () => {
   isCreateGroupModalOpen.value = false
+}
+
+const closeScheduleMeetingModal = () => {
+  isScheduleMeetingModalOpen.value = false
+}
+
+const closeCreateElectionModal = () => {
+  isCreateElectionModalOpen.value = false
+}
+
+const handleCreateMeeting = (data: {
+  groupId: string
+  location: string
+  time: MeetingTime
+  invited?: string[]
+  notes?: string
+}) => {
+  isCreatingMeeting.value = true
+  createMeetingMutation.mutate(data, {
+    onSuccess: () => {
+      isCreatingMeeting.value = false
+      showToast('Meeting created successfully!', 'success')
+      isScheduleMeetingModalOpen.value = false
+    },
+    onError: (error: any) => {
+      isCreatingMeeting.value = false
+      const errorMessage = error.response?.data?.message || 'Failed to create meeting'
+      showToast(errorMessage, 'error')
+    }
+  })
 }
 
 const handleEditProfile = (data: EditProfileFormData) => {
@@ -394,19 +463,36 @@ const { mutate: mutateCreateGroup } = useCreateGroupMutation({
   }
 })
 
+const createMeetingMutation = useCreateMeetingMutation()
+
+const handleCreateElection = (data: CreateElectionRequest) => {
+  isCreatingElection.value = true
+  createElectionMutation.mutate(data, {
+    onSuccess: () => {
+      isCreatingElection.value = false
+      showToast('Election created successfully!', 'success')
+      isCreateElectionModalOpen.value = false
+    },
+    onError: (error: any) => {
+      isCreatingElection.value = false
+      const errorMessage = error.response?.data?.message || 'Failed to create election'
+      showToast(errorMessage, 'error')
+    }
+  })
+}
+
+const createElectionMutation = useCreateElectionMutation()
+
 const handleQuickAction = (id: string) => {
   switch (id) {
     case 'create-group':
       isCreateGroupModalOpen.value = true
       break
     case 'schedule-meeting':
-      console.log('Schedule meeting clicked')
+      isScheduleMeetingModalOpen.value = true
       break
-    case 'nominate':
-      console.log('Nominate clicked')
-      break
-    case 'export-data':
-      console.log('Export data clicked')
+    case 'create-election':
+      isCreateElectionModalOpen.value = true
       break
     default:
       console.log('Quick action clicked:', id)

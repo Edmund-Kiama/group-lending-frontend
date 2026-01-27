@@ -90,12 +90,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, watch } from 'vue'
+import { ref, computed, reactive, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { currentUser } from '../../../lib/mockData'
-import type { User } from '../../../lib/typings/index.typings'
 import { useThemeStore } from '@/stores/theme.store'
 import { useAuthStore } from '@/stores/auth.store'
+import { useUpdatePassword } from '@/lib/apis/auth/update-password.api'
+import type { User } from '@/lib/typings/index.typings'
 
 // Import components
 import SettingsHeader from './_components/SettingsHeader.vue'
@@ -126,15 +126,15 @@ const navItems = [
   { id: 'danger', label: 'Danger Zone', icon: 'pi pi-exclamation-triangle' },
 ]
 
-// Current user
-const user = computed<User>(() => currentUser as User)
+// Current user from auth store
+const user = computed<User | null>(() => authStore.user)
 
-// Profile form
+// Profile form - initialized from auth store
 const profileForm = reactive({
-  name: user.value.name,
-  email: user.value.email,
-  avatar: user.value.avatar,
-  role: user.value.role
+  name: authStore.user?.name || '',
+  email: authStore.user?.email || '',
+  avatar: authStore.user?.avatar || '',
+  role: authStore.user?.role || 'member'
 })
 
 // Security form
@@ -144,27 +144,27 @@ const securityForm = reactive({
   confirmPassword: ''
 })
 
-// Notification preferences
+// Notification preferences - initialize from auth store or use defaults
 const notificationsForm = reactive({
-  emailEnabled: true,
-  pushEnabled: true,
+  emailEnabled: authStore.user?.notificationPreferences?.emailEnabled ?? true,
+  pushEnabled: authStore.user?.notificationPreferences?.pushEnabled ?? true,
   types: {
-    GROUP_CREATED: true,
-    GROUP_MEMBER_ADDED: true,
-    GROUP_INVITE_CREATED: true,
-    GROUP_INVITE_DECLINED: true,
-    GROUP_INVITE_ACCEPTED: true,
-    GROUP_MEETING_CREATED: true,
-    GROUP_MEETING_INVITATION: true,
-    GROUP_MEETING_ACCEPTED: true,
-    GROUP_MEETING_DECLINED: true,
-    POSITION_CREATED: true,
-    POSITION_DELETED: false,
-    ELECTION_CREATED: true,
-    ELECTION_DELETED: false,
-    CANDIDATE_NOMINATED: true,
-    USER_CREATION: false,
-    ADMIN_CREATION: false
+    GROUP_CREATED: authStore.user?.notificationPreferences?.types?.GROUP_CREATED ?? true,
+    GROUP_MEMBER_ADDED: authStore.user?.notificationPreferences?.types?.GROUP_MEMBER_ADDED ?? true,
+    GROUP_INVITE_CREATED: authStore.user?.notificationPreferences?.types?.GROUP_INVITE_CREATED ?? true,
+    GROUP_INVITE_DECLINED: authStore.user?.notificationPreferences?.types?.GROUP_INVITE_DECLINED ?? true,
+    GROUP_INVITE_ACCEPTED: authStore.user?.notificationPreferences?.types?.GROUP_INVITE_ACCEPTED ?? true,
+    GROUP_MEETING_CREATED: authStore.user?.notificationPreferences?.types?.GROUP_MEETING_CREATED ?? true,
+    GROUP_MEETING_INVITATION: authStore.user?.notificationPreferences?.types?.GROUP_MEETING_INVITATION ?? true,
+    GROUP_MEETING_ACCEPTED: authStore.user?.notificationPreferences?.types?.GROUP_MEETING_ACCEPTED ?? true,
+    GROUP_MEETING_DECLINED: authStore.user?.notificationPreferences?.types?.GROUP_MEETING_DECLINED ?? true,
+    POSITION_CREATED: authStore.user?.notificationPreferences?.types?.POSITION_CREATED ?? true,
+    POSITION_DELETED: authStore.user?.notificationPreferences?.types?.POSITION_DELETED ?? false,
+    ELECTION_CREATED: authStore.user?.notificationPreferences?.types?.ELECTION_CREATED ?? true,
+    ELECTION_DELETED: authStore.user?.notificationPreferences?.types?.ELECTION_DELETED ?? false,
+    CANDIDATE_NOMINATED: authStore.user?.notificationPreferences?.types?.CANDIDATE_NOMINATED ?? true,
+    USER_CREATION: authStore.user?.notificationPreferences?.types?.USER_CREATION ?? false,
+    ADMIN_CREATION: authStore.user?.notificationPreferences?.types?.ADMIN_CREATION ?? false
   }
 })
 
@@ -208,12 +208,12 @@ const notificationGroups = [
   }
 ]
 
-// Privacy form
+// Privacy form - initialize from authStore.user?.privacySettings with defaults
 const privacyForm = reactive({
-  profileVisibility: 'public' as 'public' | 'members' | 'private',
-  showOnlineStatus: true,
-  allowFriendRequests: true,
-  showActivityStatus: false
+  profileVisibility: (authStore.user?.privacySettings?.profileVisibility || 'public') as 'public' | 'members' | 'private',
+  showOnlineStatus: authStore.user?.privacySettings?.showOnlineStatus ?? true,
+  allowFriendRequests: authStore.user?.privacySettings?.allowFriendRequests ?? true,
+  showActivityStatus: authStore.user?.privacySettings?.showActivityStatus ?? false
 })
 
 // Accent colors
@@ -250,10 +250,29 @@ const showToast = (message: string, type: 'success' | 'error' = 'success') => {
 }
 
 // Profile actions
-const saveProfile = () => {
-  // In production, this would call the API
-  console.log('Saving profile:', profileForm)
-  showToast('Profile updated successfully!')
+const saveProfile = async () => {
+  // Only send editable fields (name and avatar) - email and role are read-only
+  const updateData: Record<string, string> = {}
+  
+  if (profileForm.name && profileForm.name !== authStore.user?.name) {
+    updateData.name = profileForm.name
+  }
+  
+  if (profileForm.avatar && profileForm.avatar !== authStore.user?.avatar) {
+    updateData.avatar = profileForm.avatar
+  }
+
+  if (Object.keys(updateData).length === 0) {
+    showToast('No changes to save', 'success')
+    return
+  }
+
+  try {
+    await authStore.updateProfile(updateData)
+    showToast('Profile updated successfully!')
+  } catch (error) {
+    showToast('Failed to update profile', 'error')
+  }
 }
 
 const resetSecurityForm = () => {
@@ -262,21 +281,41 @@ const resetSecurityForm = () => {
   securityForm.confirmPassword = ''
 }
 
-// Password actions
-const updatePassword = () => {
-  const validation = {
-    length: securityForm.newPassword.length >= 6,
-    number: /\d/.test(securityForm.newPassword),
-    match: securityForm.newPassword === securityForm.confirmPassword && securityForm.newPassword.length > 0
+// Password update mutation
+const updatePasswordMutation = useUpdatePassword({
+  onSuccess: (data) => {
+    showToast(data.message || 'Password updated successfully!')
+    resetSecurityForm()
+  },
+  onError: (error: any) => {
+    showToast(error.response?.data?.message || 'Failed to update password', 'error')
   }
-  
-  if (!validation.length || !validation.number || !validation.match) {
-    showToast('Please fix validation errors before submitting', 'error')
+})
+
+// Password actions
+const updatePassword = async () => {
+  // First validate that new password and confirm password match
+  if (securityForm.newPassword !== securityForm.confirmPassword) {
+    showToast('New password and confirm password do not match', 'error')
     return
   }
-  console.log('Updating password:', securityForm)
-  showToast('Password updated successfully!')
-  resetSecurityForm()
+
+  // Validate password requirements
+  if (securityForm.newPassword.length < 6) {
+    showToast('Password must be at least 6 characters', 'error')
+    return
+  }
+
+  if (!/\d/.test(securityForm.newPassword)) {
+    showToast('Password must contain at least one number', 'error')
+    return
+  }
+
+  // Call the API with current and new password
+  await updatePasswordMutation.mutateAsync({
+    currentPassword: securityForm.currentPassword,
+    newPassword: securityForm.newPassword
+  })
 }
 
 // Notification actions
@@ -287,15 +326,36 @@ const enableAllNotifications = () => {
   showToast('All notifications enabled!')
 }
 
-const saveNotifications = () => {
-  console.log('Saving notifications:', notificationsForm)
-  showToast('Notification preferences saved!')
+const saveNotifications = async () => {
+  try {
+    await authStore.updateProfile({
+      notificationPreferences: {
+        emailEnabled: notificationsForm.emailEnabled,
+        pushEnabled: notificationsForm.pushEnabled,
+        types: { ...notificationsForm.types }
+      }
+    })
+    showToast('Notification preferences saved!')
+  } catch (error) {
+    showToast('Failed to save notification preferences', 'error')
+  }
 }
 
 // Privacy actions
-const savePrivacy = () => {
-  console.log('Saving privacy:', privacyForm)
-  showToast('Privacy settings saved!')
+const savePrivacy = async () => {
+  try {
+    await authStore.updateProfile({
+      privacySettings: {
+        profileVisibility: privacyForm.profileVisibility,
+        showOnlineStatus: privacyForm.showOnlineStatus,
+        allowFriendRequests: privacyForm.allowFriendRequests,
+        showActivityStatus: privacyForm.showActivityStatus
+      }
+    })
+    showToast('Privacy settings saved!')
+  } catch (error) {
+    showToast('Failed to save privacy settings', 'error')
+  }
 }
 
 // Theme actions
@@ -321,10 +381,23 @@ const deleteAccount = () => {
   showToast('Account deleted successfully', 'success')
 }
 
-// Watch for role changes
-watch(() => user.value.role, (newRole) => {
-  profileForm.role = newRole
-})
+// Watch for user changes and update profile form
+watch(() => authStore.user, (newUser) => {
+  if (newUser) {
+    profileForm.name = newUser.name
+    profileForm.email = newUser.email
+    profileForm.avatar = newUser.avatar || ''
+    profileForm.role = newUser.role
+
+    // Also sync privacy form when user changes
+    if (newUser.privacySettings) {
+      privacyForm.profileVisibility = newUser.privacySettings.profileVisibility || 'public'
+      privacyForm.showOnlineStatus = newUser.privacySettings.showOnlineStatus ?? true
+      privacyForm.allowFriendRequests = newUser.privacySettings.allowFriendRequests ?? true
+      privacyForm.showActivityStatus = newUser.privacySettings.showActivityStatus ?? false
+    }
+  }
+}, { immediate: true })
 </script>
 
 <style scoped>

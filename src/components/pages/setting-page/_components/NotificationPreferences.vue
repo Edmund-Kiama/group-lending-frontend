@@ -102,7 +102,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { computed } from 'vue'
 
 interface NotificationTypes {
   [key: string]: boolean
@@ -136,31 +136,27 @@ const emit = defineEmits<{
   (e: 'enableAll'): void
 }>()
 
-const notificationsForm = reactive({
-  emailEnabled: props.modelValue.emailEnabled,
-  pushEnabled: props.modelValue.pushEnabled,
-  types: { ...props.modelValue.types }
+// Use computed with getter/setter for v-model to avoid circular reactivity
+const notificationsForm = computed({
+  get: () => props.modelValue,
+  set: (value) => emit('update:modelValue', value)
 })
 
-// Watch for prop changes
-import { watch } from 'vue'
-watch(() => props.modelValue, (newValue) => {
-  notificationsForm.emailEnabled = newValue.emailEnabled
-  notificationsForm.pushEnabled = newValue.pushEnabled
-  notificationsForm.types = { ...newValue.types }
-}, { deep: true })
-
-// Emit changes
-watch(notificationsForm, (newValue) => {
-  emit('update:modelValue', { ...newValue })
-}, { deep: true })
-
 const toggleMainToggle = (key: 'emailEnabled' | 'pushEnabled') => {
-  (notificationsForm as any)[key] = !(notificationsForm as any)[key]
+  notificationsForm.value = {
+    ...notificationsForm.value,
+    [key]: !notificationsForm.value[key]
+  }
 }
 
 const toggleNotification = (key: string) => {
-  notificationsForm.types[key] = !notificationsForm.types[key]
+  notificationsForm.value = {
+    ...notificationsForm.value,
+    types: {
+      ...notificationsForm.value.types,
+      [key]: !notificationsForm.value.types[key]
+    }
+  }
 }
 </script>
 
