@@ -146,6 +146,14 @@
       @close="closeEditModal"
       @submit="handleEditProfile"
     />
+
+    <!-- Create Group Modal -->
+    <CreateGroupModal
+      ref="createGroupModalRef"
+      :is-open="isCreateGroupModalOpen"
+      @close="closeCreateGroupModal"
+      @created="handleCreateGroup"
+    />
   </div>
 </template>
 
@@ -173,6 +181,8 @@ import ProfileLogout from './_components/ProfileLogout.vue'
 import ProfileDangerZone from './_components/ProfileDangerZone.vue'
 import NotificationToast from '@/components/pages/setting-page/_components/NotificationToast.vue'
 import EditProfileModal from './_components/EditProfileModal.vue'
+import CreateGroupModal from './_components/CreateGroupModal.vue'
+import { useCreateGroupMutation } from '@/lib/apis/group/create-group.api'
 
 const router = useRouter()
 const themeStore = useThemeStore()
@@ -192,6 +202,10 @@ const toast = reactive({
 const isEditModalOpen = ref(false)
 const isUpdatingProfile = ref(false)
 const editProfileModalRef = ref<InstanceType<typeof EditProfileModal> | null>(null)
+
+// Create Group modal state
+const isCreateGroupModalOpen = ref(false)
+const createGroupModalRef = ref<InstanceType<typeof CreateGroupModal> | null>(null)
 
 // Show toast notification
 const showToast = (message: string, type: 'success' | 'error' = 'success') => {
@@ -302,9 +316,22 @@ const closeEditModal = () => {
   isEditModalOpen.value = false
 }
 
+const closeCreateGroupModal = () => {
+  isCreateGroupModalOpen.value = false
+}
+
 const handleEditProfile = (data: EditProfileFormData) => {
   isUpdatingProfile.value = true
   mutateUpdateProfile(data)
+}
+
+const handleCreateGroup = (data: { name: string; description: string }) => {
+  // Set loading state in modal
+  if (createGroupModalRef.value) {
+    createGroupModalRef.value.loadingState = true
+  }
+  
+  mutateCreateGroup(data)
 }
 
 const deleteAccount = () => {
@@ -341,9 +368,49 @@ const { mutate: mutateUpdateProfile } = useUpdateProfile({
   }
 })
 
+const { mutate: mutateCreateGroup } = useCreateGroupMutation({
+  onSuccess: (data) => {
+    // Reset loading state
+    if (createGroupModalRef.value) {
+      createGroupModalRef.value.loadingState = false
+    }
+    // Show success toast
+    showToast(data.message || 'Group created successfully', 'success')
+    // Close modal
+    isCreateGroupModalOpen.value = false
+    // Reset form in modal
+    if (createGroupModalRef.value) {
+      createGroupModalRef.value.toastState.show = false
+    }
+  },
+  onError: (error: any) => {
+    // Reset loading state
+    if (createGroupModalRef.value) {
+      createGroupModalRef.value.loadingState = false
+    }
+    const errorMessage = error.response?.data?.message || 'Failed to create group'
+    // Show error toast in modal
+    createGroupModalRef.value?.showToastMessage(errorMessage, 'error')
+  }
+})
+
 const handleQuickAction = (id: string) => {
-  console.log('Quick action clicked:', id)
-  // In production, this would handle each action
+  switch (id) {
+    case 'create-group':
+      isCreateGroupModalOpen.value = true
+      break
+    case 'schedule-meeting':
+      console.log('Schedule meeting clicked')
+      break
+    case 'nominate':
+      console.log('Nominate clicked')
+      break
+    case 'export-data':
+      console.log('Export data clicked')
+      break
+    default:
+      console.log('Quick action clicked:', id)
+  }
 }
 </script>
 

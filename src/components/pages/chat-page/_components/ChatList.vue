@@ -6,6 +6,14 @@
       @close="isCreateChatModalOpen = false"
       @select-user="handleUserSelected"
     />
+
+    <!-- Create Group Modal -->
+    <CreateGroupModal
+      ref="createGroupModalRef"
+      :is-open="isCreateGroupModalOpen"
+      @close="closeCreateGroupModal"
+      @created="handleCreateGroup"
+    />
     <!-- Header -->
     <div
       class="flex items-center justify-between p-4"
@@ -210,6 +218,8 @@ import type { UIChat, CurrentUser, User } from '../../../../lib/typings/index.ty
 import { currentUser as currentUserData } from '../../../../lib/mockData'
 import { useChats } from '../../../../lib/apis/chat/list-chats.api'
 import CreateChatModal from './CreateChatModal.vue'
+import CreateGroupModal from '@/components/pages/profile-page/_components/CreateGroupModal.vue'
+import { useCreateGroupMutation } from '@/lib/apis/group/create-group.api'
 
 interface Props {
   selectedChat?: UIChat | null
@@ -233,6 +243,10 @@ const isShowOptions = ref(false)
 const activeFilter = ref<'all' | 'group' | 'direct'>('all')
 const isCreateChatModalOpen = ref(false)
 
+// Create Group modal state
+const isCreateGroupModalOpen = ref(false)
+const createGroupModalRef = ref<InstanceType<typeof CreateGroupModal> | null>(null)
+
 const filters = [
   { label: 'All', value: 'all' as const },
   { label: 'Group', value: 'group' as const },
@@ -240,7 +254,30 @@ const filters = [
 ]
 
 // Use Vue Query for fetching chats
-const { data: chatsData, isLoading, error } = useChats()
+const { data: chatsData, isLoading, error, refetch } = useChats()
+
+// Create group mutation
+const { mutate: mutateCreateGroup } = useCreateGroupMutation({
+  onSuccess: (data) => {
+    // Reset loading state
+    if (createGroupModalRef.value) {
+      createGroupModalRef.value.loadingState = false
+    }
+    // Close modal
+    isCreateGroupModalOpen.value = false
+    // Refetch chats to include the new group
+    refetch()
+  },
+  onError: (error: any) => {
+    // Reset loading state
+    if (createGroupModalRef.value) {
+      createGroupModalRef.value.loadingState = false
+    }
+    const errorMessage = error.response?.data?.message || 'Failed to create group'
+    // Show error toast in modal
+    createGroupModalRef.value?.showToastMessage(errorMessage, 'error')
+  }
+})
 
 const chats = computed<UIChat[]>(() => {
   return chatsData.value || []
@@ -281,6 +318,19 @@ const openCreateChatModal = () => {
   isCreateChatModalOpen.value = true
 }
 
+const closeCreateGroupModal = () => {
+  isCreateGroupModalOpen.value = false
+}
+
+const handleCreateGroup = (data: { name: string; description: string }) => {
+  // Set loading state in modal
+  if (createGroupModalRef.value) {
+    createGroupModalRef.value.loadingState = true
+  }
+  
+  mutateCreateGroup(data)
+}
+
 const handleUserSelected = (user: User) => {
   emit('create-chat-with-user', user)
 }
@@ -291,6 +341,15 @@ function logout() {
 }
 
 const menuItems = computed(() => [
+  {
+    label: 'Create Group',
+    icon: 'pi-users',
+    action: () => {
+      isShowOptions.value = false
+      isCreateGroupModalOpen.value = true
+    },
+    textColor: '',
+  },
   {
     label: 'Profile',
     icon: 'pi-user',
