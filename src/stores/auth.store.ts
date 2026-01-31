@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, Ref } from 'vue'
 import { io, Socket } from 'socket.io-client'
 
 export interface User {
@@ -53,7 +53,7 @@ export interface User {
 let socket: Socket | null = null
 
 // Initialize socket connection
-const initSocket = (token: string) => {
+const initSocket = (token: string, user: Ref<User | null>) => {
   if (socket?.connected) return socket
 
   socket = io(import.meta.env.VITE_API_URL || 'http://localhost:3000', {
@@ -96,7 +96,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   // Initialize socket connection when token exists
   if (token.value && user.value) {
-    initSocket(token.value)
+    initSocket(token.value, user.value)
     // Set initial status to online
     updateStatus('online')
   }
@@ -115,7 +115,7 @@ export const useAuthStore = defineStore('auth', () => {
     sessionStorage.setItem('user', JSON.stringify(newUser))
 
     // Initialize socket connection
-    initSocket(newToken)
+    initSocket(newToken, user.value)
 
     // Set status to online on login
     updateStatus('online')
