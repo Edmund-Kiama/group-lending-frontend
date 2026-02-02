@@ -22,7 +22,7 @@ interface Props {
   avatar?: string | null
   name?: string
   alt?: string
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | 'xxxl'
   shape?: 'circle' | 'square'
   class?: string
 }
@@ -65,7 +65,9 @@ const sizeClasses = {
   sm: 'w-8 h-8 text-sm',
   md: 'w-10 h-10 text-sm',
   lg: 'w-12 h-12 text-base',
-  xl: 'w-16 h-16 text-lg'
+  xl: 'w-16 h-16 text-lg',
+  xxl: 'w-20 h-20 text-2xl',
+  xxxl: 'w-40 h-40 md:w-48 md:h-48 text-3xl'
 }
 
 // Shape mappings

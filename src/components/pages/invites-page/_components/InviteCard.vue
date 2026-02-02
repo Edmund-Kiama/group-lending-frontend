@@ -29,8 +29,17 @@
     <div class="p-4 border-b border-secondary/20 flex items-start justify-between" :class="{ 'pl-10': showSelection }">
       <div class="flex items-start gap-3 flex-1 min-w-0">
         <!-- Group Avatar -->
-        <img 
-          :src="groupAvatar" 
+        <Avatar
+          v-if="groupAvatarValue"
+          :avatar="groupAvatarValue"
+          :alt="groupName"
+          :size="'lg'"
+          :shape="'square'"
+          class="ring-2 ring-background shrink-0"
+        ></Avatar>
+        <img
+          v-else
+          :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(groupName)}&background=random`"
           :alt="groupName"
           class="w-12 h-12 rounded-xl object-cover ring-2 ring-background shrink-0"
         />
@@ -64,8 +73,16 @@
         <div>
           <p class="text-sm text-secondary">{{ personLabel }}</p>
           <div class="flex items-center gap-2 mt-1">
-            <img 
-              :src="personAvatar" 
+            <Avatar
+              v-if="personAvatarValue"
+              :avatar="personAvatarValue"
+              :alt="personName"
+              :size="'sm'"
+              class="ring-1 ring-secondary/20"
+            ></Avatar>
+            <img
+              v-else
+              :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(personName)}&background=random`"
               :alt="personName"
               class="w-6 h-6 rounded-full object-cover ring-1 ring-secondary/20"
             />
@@ -136,6 +153,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { InviteWithDetails } from '../../../../lib/typings/index.typings'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   invite: InviteWithDetails
@@ -167,6 +185,11 @@ defineEmits<{
 const groupName = computed(() => {
   const group = props.invite.groupDetails
   return (group as any)?.name || 'Unknown Group'
+})
+
+const groupAvatarValue = computed(() => {
+  const group = props.invite.groupDetails
+  return (group as any)?.avatar || null
 })
 
 const groupAvatar = computed(() => {
@@ -203,6 +226,16 @@ const personName = computed(() => {
   } else {
     const receiver = props.invite.receiverDetails
     return (receiver as any)?.name || 'Unknown'
+  }
+})
+
+const personAvatarValue = computed(() => {
+  if (props.invite.isIncoming) {
+    const sender = props.invite.senderDetails
+    return (sender as any)?.avatar || null
+  } else {
+    const receiver = props.invite.receiverDetails
+    return (receiver as any)?.avatar || null
   }
 })
 

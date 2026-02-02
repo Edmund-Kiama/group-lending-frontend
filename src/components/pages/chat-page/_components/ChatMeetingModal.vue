@@ -34,8 +34,15 @@
             v-if="groupAvatar || groupName"
             class="p-3 bg-surface rounded-xl border border-secondary/20 flex items-center gap-3"
           >
-            <img 
-              :src="groupAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(groupName)}&background=random`" 
+            <Avatar 
+              v-if="groupAvatar"
+              :avatar="groupAvatar"
+              :alt="'avatar'"
+              :size="'md'"
+            ></Avatar>
+            <img
+              v-else
+              :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(groupName)}&background=random`"
               :alt="groupName"
               class="w-10 h-10 rounded-lg object-cover"
             />
@@ -164,18 +171,18 @@
                     class="w-4 h-4 rounded border-secondary/30 text-accent focus:ring-accent/50"
                   />
                   <div class="w-8 h-8 rounded-full overflow-hidden">
-                    <img 
-                      v-if="member.avatar" 
-                      :src="member.avatar" 
-                      :alt="member.name"
-                      class="w-8 h-8 rounded-full object-cover"
-                    />
-                    <div
+                    <Avatar
+                      v-if="member.avatar"
+                      :avatar="member.avatar"
+                      :alt="'avatar'"
+                      :size="'sm'"
+                    ></Avatar>
+                    <img
                       v-else
-                      class="w-8 h-8 rounded-full bg-accent/20 flex items-center justify-center text-accent font-medium text-xs"
-                    >
-                      {{ getInitials(member.name) }}
-                    </div>
+                      :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(member.name)}&background=random`"
+                      :alt="member.name"
+                      class="w-8 h-8 rounded-full"
+                    />
                   </div>
                   <span class="text-sm text-primary">{{ member.name }}</span>
                 </label>
@@ -225,6 +232,7 @@
 <script setup lang="ts">
 import { ref, computed, reactive, watch } from 'vue'
 import type { User, MeetingTime } from '../../../../lib/typings/index.typings'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   isOpen: boolean

@@ -34,8 +34,15 @@
             v-if="groupAvatar || groupName"
             class="p-3 bg-surface rounded-xl border border-secondary/20 flex items-center gap-3"
           >
-            <img 
-              :src="groupAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(groupName)}&background=random`" 
+            <Avatar 
+              v-if="groupAvatar"
+              :avatar="groupAvatar"
+              :alt="'avatar'"
+              :size="'md'"
+            ></Avatar>
+            <img
+              v-else
+              :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(groupName)}&background=random`"
               :alt="groupName"
               class="w-10 h-10 rounded-lg object-cover"
             />
@@ -73,12 +80,12 @@
                     class="w-4 h-4 rounded border-secondary/30 text-accent focus:ring-accent/50"
                   />
                   <div class="w-8 h-8 rounded-full overflow-hidden">
-                    <img 
-                      v-if="user.avatar" 
-                      :src="user.avatar" 
-                      :alt="user.name"
-                      class="w-8 h-8 rounded-full object-cover"
-                    />
+                    <Avatar
+                      v-if="user.avatar"
+                      :avatar="user.avatar"
+                      :alt="'avatar'"
+                      :size="'sm'"
+                    ></Avatar>
                     <img
                       v-else
                       :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=random`"
@@ -123,12 +130,12 @@
                 class="flex items-center gap-2 px-2 py-1 bg-surface rounded-full text-xs"
               >
                 <div class="w-5 h-5 rounded-full overflow-hidden">
-                  <img 
-                    v-if="user.avatar" 
-                    :src="user.avatar" 
-                    :alt="user.name"
-                    class="w-5 h-5 rounded-full object-cover"
-                  />
+                  <Avatar
+                    v-if="user.avatar"
+                    :avatar="user.avatar"
+                    :alt="'avatar'"
+                    :size="'xs'"
+                  ></Avatar>
                   <img
                     v-else
                     :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=random`"
@@ -186,6 +193,7 @@ import type { User } from '../../../../lib/typings/index.typings'
 import { useQuery } from '@tanstack/vue-query'
 import { http } from '../../../../lib/apis/http'
 import type { UserListResponse } from '../../../../lib/typings/index.typings'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   isOpen: boolean

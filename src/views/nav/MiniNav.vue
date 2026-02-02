@@ -8,7 +8,7 @@
       :class="route.path === item.route ? 'bg-accent/80 text-primary' : ''"
       @click="router.push(item.route)"
     >
-      <i :class="['pi', item.icon,item.textColor, 'transition-colors', 'duration-300']"></i>
+      <i :class="['pi', item.icon,item.textColor, 'transition-colors', 'duration-300']" :title="[item.title]"></i>
     </div>
 </div>
    <div class="flex flex-col items-center justify-start gap-3 my-3">
@@ -19,7 +19,7 @@
       :class="route.path === item.route ? 'bg-accent/80 text-primary' : ''"
       @click="router.push(item.route)"
     >
-      <i :class="['pi', item.icon,item.textColor, 'transition-colors', 'duration-300']"></i>
+      <i :class="['pi', item.icon,item.textColor, 'transition-colors', 'duration-300']" :title="[item.title]"></i>
     </div>
 </div>
     </div>
@@ -46,21 +46,25 @@ const logout = () => {
 const upperMenuItems = computed(() =>[
 {
     icon: 'pi-comment',
+    title: "Chats",
     route: '/',
     textColor: ''
   },
   {
     icon: 'pi-calendar-clock',
+    title: "Meetings",
     route: '/meetings',
     textColor: ''
   },
   {
+    title: "Invites",
     icon: 'pi-user-plus',
     route: '/invites',
     textColor: ''
   },
   {
     icon: 'pi-check-square',
+    title: "Elections",
     route: '/elections',
     textColor: ''
   },
@@ -70,16 +74,19 @@ const upperMenuItems = computed(() =>[
 const lowerMenuItems = computed(() =>[
   {
     icon: 'pi-bell',
-   route: '/notifications',
+    title: "Notifications",
+    route: '/notifications',
     textColor: ''
   },
   {
     icon: 'pi-cog',
+    title: "Settings",
     route:'/profile/settings',
     textColor: ''
   },
   {
     icon: 'pi-user',
+    title: "Profile",
     route: '/profile',
     textColor: ''
   },

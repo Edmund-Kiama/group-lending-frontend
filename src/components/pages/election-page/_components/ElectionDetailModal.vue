@@ -89,10 +89,18 @@
           <!-- Creator Info -->
           <div class="p-4 bg-surface rounded-xl border border-secondary/20 mb-6">
             <div class="flex items-center gap-3">
-              <img 
-                :src="creatorAvatar" 
+              <Avatar
+                v-if="creatorAvatarField"
+                :avatar="creatorAvatarField"
                 :alt="creatorName"
-                class="w-10 h-10 rounded-full object-cover ring-2 ring-background"
+                size="md"
+                class="rounded-full ring-2 ring-background"
+              ></Avatar>
+              <img
+                v-else
+                :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(creatorName)}&background=random`"
+                :alt="creatorName"
+                class="w-10 h-10 rounded-full ring-2 ring-background"
               />
               <div>
                 <p class="text-sm text-secondary">Created by</p>
@@ -153,10 +161,18 @@
                     class="flex items-center justify-between p-3 bg-background rounded-lg border border-secondary/20"
                   >
                     <div class="flex items-center gap-3">
-                      <img 
-                        :src="candidate.userDetails?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent((candidate.userDetails as any)?.name || 'User')}&background=random`" 
+                      <Avatar
+                        v-if="candidate.userDetails?.avatar"
+                        :avatar="candidate.userDetails.avatar"
+                        :alt="(candidate.userDetails as any)?.name || 'avatar'"
+                        size="sm"
+                        class="rounded-full"
+                      ></Avatar>
+                      <img
+                        v-else
+                        :src="`https://ui-avatars.com/api/?name=${encodeURIComponent((candidate.userDetails as any)?.name || 'User')}&background=random`"
                         :alt="(candidate.userDetails as any)?.name"
-                        class="w-8 h-8 rounded-full object-cover"
+                        class="w-8 h-8 rounded-full"
                       />
                       <div>
                         <p class="text-sm font-medium text-primary">{{ (candidate.userDetails as any)?.name || 'Unknown' }}</p>
@@ -233,6 +249,7 @@ import { ref, computed, watch } from 'vue'
 import type { ElectionWithDetails } from '../../../../lib/typings/index.typings'
 import type { ElectionResultsResponse } from '../../../../lib/typings/index.typings'
 import ElectionResults from './ElectionResults.vue'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   isOpen: boolean
@@ -268,6 +285,11 @@ const groupName = computed(() => {
 const creatorName = computed(() => {
   const creator = props.election?.created_by
   return (creator as any)?.name || 'Unknown'
+})
+
+const creatorAvatarField = computed(() => {
+  const creator = props.election?.created_by
+  return (creator as any)?.avatar || null
 })
 
 const creatorAvatar = computed(() => {

@@ -86,8 +86,16 @@
                   >
                     <i v-if="selectedCandidates[position._id] === candidate._id" class="pi pi-check text-white text-xs"></i>
                   </div>
+                  <Avatar
+                    v-if="getCandidateAvatar(candidate)"
+                    :avatar="getCandidateAvatar(candidate)"
+                    :alt="getCandidateName(candidate)"
+                    size="md"
+                    class="rounded-full"
+                  ></Avatar>
                   <img
-                    :src="getCandidateAvatar(candidate) || `https://ui-avatars.com/api/?name=${encodeURIComponent(getCandidateName(candidate))}&background=7c3aed&color=fff`"
+                    v-else
+                    :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(getCandidateName(candidate))}&background=7c3aed&color=fff`"
                     :alt="getCandidateName(candidate)"
                     class="w-10 h-10 rounded-full"
                   />
@@ -153,6 +161,7 @@
 <script setup lang="ts">
 import { ref, computed, reactive, watch } from 'vue'
 import type { Position, CandidateWithDetails, User } from '../../../../lib/typings/index.typings'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   isOpen: boolean

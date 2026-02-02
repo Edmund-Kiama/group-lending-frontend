@@ -43,8 +43,17 @@
           <!-- Group Info -->
           <div class="p-4 bg-surface rounded-xl border border-secondary/20">
             <div class="flex items-center gap-3 mb-3">
-              <img 
-                :src="groupAvatar" 
+              <Avatar
+                v-if="groupAvatarValue"
+                :avatar="groupAvatarValue"
+                :alt="groupName"
+                :size="'lg'"
+                :shape="'square'"
+                class="ring-2 ring-background"
+              ></Avatar>
+              <img
+                v-else
+                :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(groupName)}&background=random`"
                 :alt="groupName"
                 class="w-12 h-12 rounded-xl object-cover ring-2 ring-background"
               />
@@ -61,8 +70,16 @@
           <!-- Person Info -->
           <div class="p-4 bg-surface rounded-xl border border-secondary/20">
             <div class="flex items-center gap-3">
-              <img 
-                :src="personAvatar" 
+              <Avatar
+                v-if="personAvatarValue"
+                :avatar="personAvatarValue"
+                :alt="personName"
+                :size="'lg'"
+                class="ring-2 ring-background"
+              ></Avatar>
+              <img
+                v-else
+                :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(personName)}&background=random`"
                 :alt="personName"
                 class="w-12 h-12 rounded-full object-cover ring-2 ring-background"
               />
@@ -154,6 +171,7 @@ import { computed, ref, watch } from 'vue'
 import type { InviteWithDetails } from '../../../../lib/typings/index.typings'
 import ResponseButtons from '../../meeting-page/_components/ResponseButtons.vue'
 import ConfirmationModal from './ConfirmationModal.vue'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   isOpen: boolean
@@ -203,6 +221,11 @@ const groupAvatar = computed(() => {
   return (group as any)?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(groupName.value)}&background=random`
 })
 
+const groupAvatarValue = computed(() => {
+  const group = props.invite?.groupDetails
+  return (group as any)?.avatar || null
+})
+
 const groupDescription = computed(() => {
   const group = props.invite?.groupDetails
   return (group as any)?.description || ''
@@ -236,6 +259,17 @@ const personAvatar = computed(() => {
   } else {
     const receiver = props.invite.receiverDetails
     return (receiver as any)?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(personName.value)}&background=random`
+  }
+})
+
+const personAvatarValue = computed(() => {
+  if (!props.invite) return ''
+  if (props.invite.isIncoming) {
+    const sender = props.invite.senderDetails
+    return (sender as any)?.avatar || null
+  } else {
+    const receiver = props.invite.receiverDetails
+    return (receiver as any)?.avatar || null
   }
 })
 

@@ -28,10 +28,18 @@
           </label>
         </div>
         <!-- Group Avatar -->
-        <img 
-          :src="groupAvatar" 
+        <Avatar
+          v-if="groupAvatarField"
+          :avatar="groupAvatarField"
           :alt="groupName"
-          class="w-12 h-12 rounded-xl object-cover ring-2 ring-background"
+          size="lg"
+          class="rounded-xl ring-2 ring-background"
+        ></Avatar>
+        <img
+          v-else
+          :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(groupName)}&background=random`"
+          :alt="groupName"
+          class="w-12 h-12 rounded-xl ring-2 ring-background"
         />
         <div>
           <h3 class="font-semibold text-primary group-hover:text-accent transition-colors cursor-pointer" @click="$emit('click', election)">
@@ -193,6 +201,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import type { ElectionWithDetails } from '../../../../lib/typings/index.typings'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   election: ElectionWithDetails
@@ -290,6 +299,11 @@ onUnmounted(() => {
 const groupName = computed(() => {
   const group = props.election.group
   return (group as any)?.name || 'Unknown Group'
+})
+
+const groupAvatarField = computed(() => {
+  const group = props.election.group
+  return (group as any)?.avatar || null
 })
 
 const groupAvatar = computed(() => {

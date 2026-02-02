@@ -19,19 +19,17 @@
       class="flex items-center justify-between p-4"
     >
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-full overflow-hidden">
-          <img
+          <Avatar 
             v-if="currentUser.avatar"
-            :src="currentUser.avatar"
-            :alt="currentUser.name"
-            class="w-10 h-10 rounded-full object-cover"
-          />
-          <div
+            :avatar="currentUser.avatar"
+            :alt="currentUser.avatar"
+            :size="'lg'"
+            ></Avatar>
+            <div
             v-else
-            class="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center text-accent font-medium text-sm"
+            class="w-12 h-12 rounded-full bg-accent/80 flex items-center justify-center text-primary/50 font-medium text-xl"
           >
             {{ getInitials(currentUser.name) }}
-          </div>
         </div>
         <div>
           <h2 class="font-semibold text-primary">{{ currentUser.name }}</h2>
@@ -139,12 +137,12 @@
         >
           <!-- Avatar -->
           <div class="relative shrink-0">
-            <div
-              v-if="chat.avatar"
-              class="w-12 h-12 rounded-full overflow-hidden"
-            >
-              <img :src="chat.avatar" :alt="chat.name" class="w-12 h-12 rounded-full object-cover" />
-            </div>
+            <Avatar 
+            v-if="chat.avatar"
+            :avatar="chat.avatar"
+            :alt="chat.avatar"
+            :size="'lg'"
+            ></Avatar>
             <!-- Direct chats - different random colors for each user -->
             <div
               v-else-if="chat.type === 'direct'"
@@ -159,7 +157,7 @@
             <!-- Group chats - accent color as per design -->
             <div
               v-else
-              class="w-12 h-12 rounded-full bg-accent/20 flex items-center justify-center text-accent font-medium text-sm"
+              class="w-12 h-12 rounded-full bg-accent/20 flex items-center justify-center text-accent font-medium text-base"
             >
               {{ getInitials(chat.name) }}
             </div>
@@ -199,7 +197,7 @@
                 v-if="chat.unreadCount && chat.unreadCount > 0"
                 class="min-w-4 h-4 bg-accent text-white text-[10px] font-bold rounded-full flex items-center justify-center"
               >
-                {{ chat.unreadCount > 99 ? '99+' : chat.unreadCount }}
+                {{ chat.unreadCount > 99 ? '99+' : chat.unreadCount }} 
               </span>
             </div>
           </div>
@@ -220,6 +218,7 @@ import { useChats } from '../../../../lib/apis/chat/list-chats.api'
 import CreateChatModal from './CreateChatModal.vue'
 import CreateGroupModal from '@/components/pages/profile-page/_components/CreateGroupModal.vue'
 import { useCreateGroupMutation } from '@/lib/apis/group/create-group.api'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   selectedChat?: UIChat | null

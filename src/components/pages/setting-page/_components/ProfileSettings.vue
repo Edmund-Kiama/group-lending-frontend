@@ -9,18 +9,19 @@
       <!-- Avatar Section -->
       <div class="flex flex-col items-center gap-4">
         <div class="relative">
-          <img 
+          <Avatar
             v-if="profileForm.avatar"
-            :src="profileForm.avatar" 
+            :avatar="profileForm.avatar"
+            :alt="profileForm.name"
+            :size="'lg'"
+            class="border-4 border-secondary/20 shadow-lg"
+          ></Avatar>
+          <img
+            v-else
+            :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(profileForm.name)}&background=random`"
             :alt="profileForm.name"
             class="w-32 h-32 rounded-full border-4 border-secondary/20 shadow-lg bg-surface"
           />
-          <div 
-            v-else
-            class="w-32 h-32 rounded-full border-4 border-secondary/20 shadow-lg bg-accent flex items-center justify-center text-primary font-bold text-3xl"
-          >
-            {{ getInitials(profileForm.name) }}
-          </div>
           <button 
             @click="triggerAvatarUpload"
             class="absolute bottom-0 right-0 w-10 h-10 bg-accent text-primary rounded-full flex items-center justify-center shadow-md hover:bg-accent/90 transition-colors"
@@ -86,6 +87,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
 import type { User } from '../../../../lib/typings/index.typings'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface ProfileForm {
   name: string
@@ -135,16 +137,6 @@ const roleBadgeClass = computed(() => {
 
 const triggerAvatarUpload = () => {
   avatarInput.value?.click()
-}
-
-const getInitials = (name: string): string => {
-  if (!name) return '?'
-  return name
-    .split(' ')
-    .map(part => part[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
 }
 
 const handleAvatarChange = (event: Event) => {

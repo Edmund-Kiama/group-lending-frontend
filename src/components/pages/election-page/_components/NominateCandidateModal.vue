@@ -73,8 +73,16 @@
               Selected Candidate
             </label>
             <div class="p-3 bg-accent/50 border border-green-200 rounded-xl flex items-center gap-3">
+              <Avatar
+                v-if="getMemberAvatar(selectedMember)"
+                :avatar="getMemberAvatar(selectedMember)"
+                :alt="getMemberName(selectedMember)"
+                size="lg"
+                class="rounded-full"
+              ></Avatar>
               <img
-                :src="getMemberAvatar(selectedMember) || `https://ui-avatars.com/api/?name=${encodeURIComponent(getMemberName(selectedMember))}&background=22c55e&color=fff`"
+                v-else
+                :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(getMemberName(selectedMember))}&background=22c55e&color=fff`"
                 :alt="getMemberName(selectedMember)"
                 class="w-12 h-12 rounded-full"
               />
@@ -119,8 +127,16 @@
                 :class="{ 'bg-green-50 border-green-500': selectedMemberId === getMemberUserId(member) }"
               >
                 <div class="flex items-center gap-3">
+                  <Avatar
+                    v-if="getMemberAvatar(member)"
+                    :avatar="getMemberAvatar(member)"
+                    :alt="getMemberName(member)"
+                    size="md"
+                    class="rounded-full"
+                  ></Avatar>
                   <img
-                    :src="getMemberAvatar(member) || `https://ui-avatars.com/api/?name=${encodeURIComponent(getMemberName(member))}&background=random`"
+                    v-else
+                    :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(getMemberName(member))}&background=random`"
                     :alt="getMemberName(member)"
                     class="w-10 h-10 rounded-full"
                   />
@@ -169,6 +185,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { Position, GroupMemberWithUser, CandidateWithDetails, User } from '../../../../lib/typings/index.typings'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   isOpen: boolean

@@ -41,41 +41,37 @@
 
         <!-- Content -->
         <div class="p-6 space-y-5 overflow-y-auto max-h-[calc(90vh-180px)]">
-          <!-- Avatar Preview -->
-          <div class="flex items-center gap-4">
+          <!-- Avatar Upload -->
+          <div class="flex flex-col items-center">
             <div class="relative">
-              <img 
-                v-if="form.avatar"
-                :src="form.avatar" 
+              <Avatar
+                v-if="avatarPreview || userAvatar"
+                :avatar="avatarPreview || userAvatar"
                 :alt="form.name"
-                class="w-20 h-20 rounded-full border-4 border-surface shadow-lg bg-surface object-cover"
-              />
-              <div
+                :size="'xl'"
+                class="rounded-full ring-2 ring-accent/30"
+              ></Avatar>
+              <img
                 v-else
-                class="w-20 h-20 rounded-full bg-accent/50 flex items-center justify-center font-bold text-2xl text-primary"
+                :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(form.name)}&background=random`" 
+                :alt="form.name"
+                class="w-20 h-20 rounded-full object-cover border-2 ring-2 ring-accent/30"
+              />
+              <label 
+                for="avatar-upload"
+                class="absolute bottom-0 -right-1 w-6 h-6 bg-accent rounded-full flex items-center justify-center cursor-pointer hover:bg-accent/90 transition-colors shadow-lg"
               >
-                {{ getInitials(form.name) }}
-              </div>
-              <!-- Loading overlay on avatar -->
-              <div 
-                v-if="isLoading"
-                class="absolute inset-0 rounded-full bg-black/50 flex items-center justify-center"
-              >
-                <i class="pi pi-spin pi-spinner text-white"></i>
-              </div>
-            </div>
-            <div class="flex-1">
-              <label class="block text-sm font-medium text-primary mb-2">
-                Profile Photo URL
+                <i class="pi pi-camera text-primary text-xs"></i>
               </label>
               <input
-                v-model="form.avatar"
-                type="url"
-                placeholder="https://example.com/avatar.jpg"
-                class="w-full px-4 py-2.5 bg-surface border border-secondary/30 rounded-xl text-primary placeholder-secondary/50 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition-all"
-                :disabled="isLoading"
+                id="avatar-upload"
+                type="file"
+                accept="image/*"
+                class="hidden"
+                @change="handleAvatarChange"
               />
             </div>
+            <p class="text-xs text-secondary mt-2">Click to change avatar</p>
           </div>
 
           <!-- Name Field -->
@@ -152,6 +148,7 @@
 <script setup lang="ts">
 import { ref, computed, reactive, watch } from 'vue'
 import type { User } from '../../../../lib/typings/index.typings'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   isOpen: boolean
@@ -171,7 +168,7 @@ const emit = defineEmits<{
 
 interface EditProfileFormData {
   name: string
-  avatar?: string
+  avatar?: string | File
   bio?: string
   phone?: string
 }
@@ -183,10 +180,14 @@ const toast = reactive({
   type: 'success' as 'success' | 'error'
 })
 
+// Avatar state
+const userAvatar = ref<string>('')
+const avatarPreview = ref<string>('')
+
 // Form state
 const form = reactive<EditProfileFormData>({
   name: '',
-  avatar: '',
+  avatar: undefined,
   bio: '',
   phone: ''
 })
@@ -195,11 +196,22 @@ const form = reactive<EditProfileFormData>({
 watch(() => props.user, (newUser) => {
   if (newUser) {
     form.name = newUser.name || ''
-    form.avatar = newUser.avatar || ''
+    form.avatar = undefined
+    userAvatar.value = newUser.avatar || ''
+    avatarPreview.value = ''
     form.bio = newUser.bio || ''
     form.phone = newUser.phone || ''
   }
 }, { immediate: true })
+
+// Watch for modal open to reset avatar state
+watch(() => props.isOpen, (isOpen) => {
+  if (isOpen && props.user) {
+    form.avatar = undefined
+    userAvatar.value = props.user.avatar || ''
+    avatarPreview.value = ''
+  }
+})
 
 // Watch for loading state changes to show/hide toast
 watch(() => props.isLoading, (loading, prevLoading) => {
@@ -223,6 +235,35 @@ const showToastMessage = (message: string, type: 'success' | 'error' = 'success'
   }, 3000)
 }
 
+// Handle avatar file selection
+const handleAvatarChange = (event: Event) => {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  
+  if (file) {
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      showToastMessage('Please select an image file', 'error')
+      return
+    }
+    
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      showToastMessage('Image must be less than 5MB', 'error')
+      return
+    }
+    
+    form.avatar = file
+    
+    // Create preview
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      avatarPreview.value = e.target?.result as string
+    }
+    reader.readAsDataURL(file)
+  }
+}
+
 // Methods
 const handleSubmit = () => {
   if (!isFormValid.value) {
@@ -230,9 +271,14 @@ const handleSubmit = () => {
     return
   }
 
+  // Handle avatar - only trim if it's a string, pass File as-is
+  const avatarValue = typeof form.avatar === 'string' 
+    ? form.avatar.trim() || undefined 
+    : form.avatar
+
   emit('submit', {
     name: form.name.trim(),
-    avatar: form.avatar?.trim() || undefined,
+    avatar: avatarValue,
     bio: form.bio?.trim() || undefined,
     phone: form.phone?.trim() || undefined
   })
@@ -241,18 +287,11 @@ const handleSubmit = () => {
 const close = () => {
   if (!props.isLoading) {
     toast.show = false
+    form.avatar = undefined
+    userAvatar.value = props.user?.avatar || ''
+    avatarPreview.value = ''
     emit('close')
   }
-}
-
-// Helper function to get initials from a name
-const getInitials = (name: string): string => {
-  if (!name) return '??'
-  const parts = name.trim().split(' ')
-  if (parts.length === 1) {
-    return parts[0].slice(0, 2).toUpperCase()
-  }
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
 }
 
 // Expose showToastMessage to parent

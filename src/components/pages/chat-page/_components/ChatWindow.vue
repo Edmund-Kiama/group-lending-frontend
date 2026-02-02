@@ -102,19 +102,19 @@
             :to="`/group/${chatGroupId}`"
             class="flex items-center gap-3 group"
           >
-          <div class="w-10 h-10 rounded-full overflow-hidden">
+          <div class="w-14 h-14 rounded-full overflow-hidden">
+            <Avatar 
+            v-if="chat.avatar"
+            :avatar="chat.avatar"
+            :alt="'avatar'"
+            :size="'lg'"
+            ></Avatar>
             <img
-              v-if="chat.avatar"
-              :src="chat.avatar"
-              :alt="chat.name"
-              class="w-10 h-10 rounded-full object-cover"
-            />
-            <div
-              v-else
-              class="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center text-accent font-medium text-sm"
-            >
-              {{ getInitials(chat.name) }}
-            </div>
+            v-else
+                :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(chat.name)}&background=random`"
+                :alt="chat.name"
+                class="w-14 h-14 rounded-full"
+              />
           </div>  
           <div>
               <h3 class="font-medium text-primary hover:text-accent/50  transition-colors duration-250  decoration-2">{{ chat.name }}</h3>
@@ -414,6 +414,7 @@ import ChatInviteModal from './ChatInviteModal.vue'
 import AddMembersModal from './AddMembersModal.vue'
 import ChatCreateElectionModal from './ChatCreateElectionModal.vue'
 import { useRouter } from 'vue-router'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   chat: UIChat | null

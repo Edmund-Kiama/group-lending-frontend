@@ -35,11 +35,18 @@
             <i class="pi pi-arrow-left text-secondary text-xl"></i>
           </button>
           <div class="flex items-center gap-3">
+            <Avatar 
+            v-if="group.avatar"
+            :avatar="group.avatar"
+            :alt="group.avatar"
+            :size="'lg'"
+            ></Avatar>
             <img
-              :src="group.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(group.name)}&background=random`"
-              :alt="group.name"
-              class="w-14 h-14 rounded-full object-cover"
-            />
+            v-else
+                :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(group.name)}&background=random`"
+                :alt="group.name"
+                class="w-14 h-14 rounded-full"
+              />
             <div>
               <h1 class="text-xl font-semibold text-primary">{{ group.name }}</h1>
               <p class="text-sm text-secondary">{{ group.memberCount }} members</p>
@@ -70,7 +77,16 @@
       <div class="flex-1 overflow-y-auto p-4 space-y-6">
         <!-- Group Info Section -->
         <div class="bg-popover/20 rounded-lg border border-muted p-4">
-          <h2 class="text-lg font-medium text-primary mb-3">Group Info</h2>
+          <div class="flex item-center w-full justify-between">
+            <h2 class="text-lg font-medium text-primary mb-3">Group Info</h2>
+            <button
+                    v-if="currentUser?.role === 'admin'"
+                    @click="openUpdateGroupModal"
+                    class="flex items-center gap-3 p-2 text-secondary hover:text-accent cursor-pointer transition-colors duration250 text-left"
+                  >
+                    <i class="pi pi-pen-to-square w-5 h-5"></i>
+                  </button>
+          </div>
           
           <!-- Description -->
           <div class="mb-4">
@@ -82,10 +98,17 @@
           <div class="mb-4">
             <p class="text-sm text-secondary mb-1">Created by</p>
             <div class="flex items-center gap-2">
-              <img
-                :src="group.createdBy?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(group.createdBy?.name || 'Unknown')}&background=random`"
-                :alt="group.createdBy?.name"
-                class="w-6 h-6 rounded-full"
+              <Avatar 
+            v-if="group.createdBy.avatar"
+            :avatar="group.createdBy.avatar"
+            :alt="'avatar'"
+            :size="'xs'"
+            ></Avatar>
+            <img
+            v-else
+                :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(group.createdBy.name)}&background=random`"
+                :alt="group.createdBy.name"
+                class="w-8 h-8 rounded-full"
               />
               <span class="text-primary">{{ group.createdBy?.name || 'Unknown' }}</span>
             </div>
@@ -121,11 +144,18 @@
             <p class="text-xs text-secondary uppercase tracking-wide mb-2">Admin</p>
             <div class="flex items-center justify-between p-2 bg-accent/10 rounded-lg">
               <div class="flex items-center gap-3">
-                <img
-                  :src="creatorMember.user?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(creatorMember.user?.name || 'Unknown')}&background=7c3aed&color=fff`"
-                  :alt="creatorMember.user?.name"
-                  class="w-10 h-10 rounded-full"
-                />
+                <Avatar 
+            v-if="creatorMember.user.avatar"
+            :avatar="creatorMember.user.avatar"
+            :alt="'avatar'"
+            :size="'md'"
+            ></Avatar>
+            <img
+            v-else
+                :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(creatorMember.user.name)}&background=random`"
+                :alt="creatorMember.user.name"
+                class="w-10 h-10 rounded-full"
+              />
                 <div>
                   <p class="font-medium text-primary">{{ creatorMember.user?.name }}</p>
                   <p class="text-xs text-secondary">{{ creatorMember.user?.email }}</p>
@@ -147,11 +177,18 @@
                 class="flex items-center justify-between p-2 hover:bg-muted/50 rounded-lg transition-colors"
               >
                 <div class="flex items-center gap-3">
-                  <img
-                    :src="member.user?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(member.user?.name || 'Unknown')}&background=random`"
-                    :alt="member.user?.name"
-                    class="w-10 h-10 rounded-full"
-                  />
+                  <Avatar 
+            v-if="member.user.avatar"
+            :avatar="member.user.avatar"
+            :alt="'avatar'"
+            :size="'md'"
+            ></Avatar>
+            <img
+            v-else
+                :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(member.user.name)}&background=random`"
+                :alt="member.user.name"
+                class="w-10 h-10 rounded-full"
+              />
                   <div>
                     <p class="font-medium text-primary">{{ member.user?.name }}</p>
                     <p class="text-xs text-secondary">{{ member.user?.email }}</p>
@@ -477,7 +514,7 @@
         @submit="handleCreatePosition"
       />
 
-       <!-- Add Members Modal -->
+    <!-- Add Members Modal -->
     <AddMembersModal
       :is-open="isAddMembersModalOpen"
       :group-id="groupId"
@@ -486,6 +523,19 @@
       :loading="isAddingMembers"
       @close="isAddMembersModalOpen = false"
       @submit="handleAddMembers"
+    />
+
+    <!-- Update Group Modal -->
+    <UpdateGroupModal
+      :is-open="isUpdateGroupModalOpen"
+      :group-id="groupId"
+      :group-name="group?.name || ''"
+      :group-avatar="group?.avatar"
+      :current-name="group?.name"
+      :current-description="group?.description"
+      :loading="isUpdatingGroup"
+      @close="isUpdateGroupModalOpen = false"
+      @submit="handleUpdateGroup"
     />
 
       <!-- Nominate Candidate Modal -->
@@ -584,6 +634,8 @@ import { useVotesByElection, fetchVotesByElection } from '../../../lib/apis/vote
 import { useMeetingResponseMutation } from '../../../lib/apis/meeting/meeting-response.api'
 import { useMeetingById, fetchMeetingById } from '../../../lib/apis/meeting/list-meeting-by-id.api'
 import { useAddMemberMutation } from '../../../lib/apis/group/add-member.api'
+import { useUpdateGroupDetails } from '../../../lib/apis/group/update-group-details.api'
+import { useUploadGroupAvatar } from '../../../lib/apis/group/upload-group-avatar.api'
 import type { MeetingWithDetails } from '../../../lib/typings/index.typings'
 import CreatePositionModal from './_components/CreatePositionModal.vue'
 import NominateCandidateModal from './_components/NominateCandidateModal.vue'
@@ -592,7 +644,10 @@ import VoteModal from './_components/VoteModal.vue'
 import ElectionDetailModal from '../election-page/_components/ElectionDetailModal.vue'
 import MeetingDetailModal from './_components/MeetingDetailModal.vue'
 import AddMembersModal from './_components/AddMembersModal.vue'
+import UpdateGroupModal from './_components/UpdateGroupModal.vue'
 import { useAuthStore } from '@/stores/auth.store'
+import Avatar from '@/components/ui/Avatar.vue'
+import { getInitials } from '@/helper'
 
 const route = useRoute()
 const router = useRouter()
@@ -623,8 +678,38 @@ const meetingDetailLoading = ref(false)
 const isAddMembersModalOpen = ref(false)
 const isAddingMembers = ref(false)
 
+// Update Group Modal state
+const isUpdateGroupModalOpen = ref(false)
+const isUpdatingGroup = ref(false)
+
 // Add member mutation
 const addMemberMutation = useAddMemberMutation()
+
+// Update group details mutation
+const updateGroupDetailsMutation = useUpdateGroupDetails({
+  onSuccess: () => {
+    showToast('Group updated successfully', 'success')
+    queryClient.invalidateQueries({ queryKey: ['group', groupId.value, 'details'] })
+    queryClient.invalidateQueries({ queryKey: ['groups'] })
+  },
+  onError: (error: any) => {
+    console.error('Error updating group:', error)
+    showToast(error?.response?.data?.message || 'Failed to update group', 'error')
+  }
+})
+
+// Upload group avatar mutation
+const uploadGroupAvatarMutation = useUploadGroupAvatar({
+  onSuccess: () => {
+    showToast('Group avatar updated successfully', 'success')
+    queryClient.invalidateQueries({ queryKey: ['group', groupId.value, 'details'] })
+    queryClient.invalidateQueries({ queryKey: ['groups'] })
+  },
+  onError: (error: any) => {
+    console.error('Error uploading avatar:', error)
+    showToast(error?.response?.data?.message || 'Failed to upload avatar', 'error')
+  }
+})
 
 // Get group ID from route params
 const groupId = computed(() => route.params.groupId as string)
@@ -1038,6 +1123,57 @@ const closeMeetingDetailModal = () => {
 // Open Add Members Modal
 const openAddMembersModal = () => {
   isAddMembersModalOpen.value = true
+}
+
+// Open Update Group Modal
+const openUpdateGroupModal = () => {
+  isUpdateGroupModalOpen.value = true
+}
+
+// Handle update group
+const handleUpdateGroup = async (data: { groupId: string; name?: string; description?: string; avatar?: File }) => {
+  isUpdatingGroup.value = true
+  try {
+    // If there's an avatar, upload it first
+    if (data.avatar) {
+      await uploadGroupAvatarMutation.mutateAsync({
+        groupId: data.groupId,
+        avatar: data.avatar
+      })
+    }
+    
+    // Then update the details (name and description)
+    const detailsToUpdate: { name?: string; description?: string } = {}
+    
+    if (data.name) {
+      detailsToUpdate.name = data.name
+    }
+    
+    if (data.description !== undefined) {
+      detailsToUpdate.description = data.description
+    }
+    
+    // Only call update API if there are details to update
+    if (Object.keys(detailsToUpdate).length > 0) {
+      await updateGroupDetailsMutation.mutateAsync({
+        groupId: data.groupId,
+        details: detailsToUpdate
+      })
+    }
+    
+    // If avatar was updated, the avatar mutation will show success toast
+    // If only details were updated, show success toast here
+    if (!data.avatar && Object.keys(detailsToUpdate).length > 0) {
+      showToast('Group updated successfully', 'success')
+    }
+    
+    isUpdateGroupModalOpen.value = false
+  } catch (err) {
+    console.error('Error updating group:', err)
+    // Error handling is done in the mutation callbacks
+  } finally {
+    isUpdatingGroup.value = false
+  }
 }
 
 // Handle add members

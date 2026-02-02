@@ -59,10 +59,19 @@
             v-if="selectedGroup"
             class="p-3 bg-surface rounded-xl border border-secondary/20 flex items-center gap-3"
           >
-            <img 
-              :src="selectedGroup.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(selectedGroup.name)}&background=random`" 
+            <Avatar
+              v-if="selectedGroup.avatar"
+              :avatar="selectedGroup.avatar"
               :alt="selectedGroup.name"
-              class="w-10 h-10 rounded-lg object-cover"
+              :size="'md'"
+              :shape="'square'"
+              class="ring-2 ring-background"
+            ></Avatar>
+            <img
+              v-else
+              :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(selectedGroup.name)}&background=random`"
+              :alt="selectedGroup.name"
+              class="w-10 h-10 rounded-lg object-cover ring-2 ring-background"
             />
             <div class="flex-1">
               <p class="font-medium text-primary">{{ selectedGroup.name }}</p>
@@ -119,8 +128,15 @@
                     v-model="selectedUserIds"
                     class="w-4 h-4 border-secondary/30 rounded text-accent focus:ring-accent/50"
                   />
-                  <img 
-                    :src="user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=random`" 
+                  <Avatar
+                    v-if="user.avatar"
+                    :avatar="user.avatar"
+                    :alt="user.name"
+                    :size="'sm'"
+                  ></Avatar>
+                  <img
+                    v-else
+                    :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=random`"
                     :alt="user.name"
                     class="w-8 h-8 rounded-full object-cover"
                   />
@@ -172,8 +188,15 @@
                   :key="user._id"
                   class="flex items-center gap-2 px-2 py-1 bg-background rounded-lg border border-secondary/20"
                 >
-                  <img 
-                    :src="user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=random`" 
+                  <Avatar
+                    v-if="user.avatar"
+                    :avatar="user.avatar"
+                    :alt="user.name"
+                    :size="'xs'"
+                  ></Avatar>
+                  <img
+                    v-else
+                    :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=random`"
                     :alt="user.name"
                     class="w-5 h-5 rounded-full object-cover"
                   />
@@ -241,6 +264,7 @@ import type { Group, User } from '../../../../lib/typings/index.typings'
 import { useQuery } from '@tanstack/vue-query'
 import { http } from '../../../../lib/apis/http'
 import type { UserListResponse } from '../../../../lib/typings/index.typings'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   isOpen: boolean

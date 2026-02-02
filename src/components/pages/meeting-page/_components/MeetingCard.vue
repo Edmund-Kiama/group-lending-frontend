@@ -34,10 +34,19 @@
         <div class="flex items-start gap-3 flex-1 min-w-0">
 
           <!-- Group Avatar -->
-          <img 
-            :src="groupAvatar" 
+          <Avatar
+            v-if="groupAvatarValue"
+            :avatar="groupAvatarValue"
             :alt="groupName"
-            class="w-12 h-12 rounded-xl object-cover ring-2 ring-background hrink-0"
+            :size="'lg'"
+            :shape="'square'"
+            class="ring-2 ring-background shrink-0"
+          ></Avatar>
+          <img
+            v-else
+            :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(groupName)}&background=random`"
+            :alt="groupName"
+            class="w-12 h-12 rounded-xl object-cover ring-2 ring-background shrink-0"
           />
           <div class="min-w-0 flex-1">
             <h3 class="font-semibold text-primary group-hover:text-accent transition-colors truncate">
@@ -92,8 +101,15 @@
               :key="index"
               class="w-7 h-7 rounded-full border-2 border-surface object-cover bg-surface overflow-hidden"
             >
-              <img 
-                :src="getAvatar(invitee)" 
+              <Avatar
+                v-if="getAvatarValue(invitee)"
+                :avatar="getAvatarValue(invitee)"
+                :alt="getName(invitee)"
+                :size="'sm'"
+              ></Avatar>
+              <img
+                v-else
+                :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(getName(invitee))}&background=random`"
                 :alt="getName(invitee)"
                 class="w-full h-full object-cover"
               />
@@ -155,6 +171,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { MeetingWithDetails, User } from '../../../../lib/typings/index.typings'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   meeting: MeetingWithDetails
@@ -196,6 +213,11 @@ const groupName = computed(() => {
 const groupAvatar = computed(() => {
   const group = props.meeting.groupId
   return (group as any)?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(groupName.value)}&background=random`
+})
+
+const groupAvatarValue = computed(() => {
+  const group = props.meeting.groupId
+  return (group as any)?.avatar || null
 })
 
 const creatorName = computed(() => {
@@ -311,6 +333,11 @@ const hasUnread = computed(() => {
 const getAvatar = (invitee: { userId: User; status: string }): string => {
   const user = invitee.userId as User
   return user?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || 'User')}&background=random`
+}
+
+const getAvatarValue = (invitee: { userId: User | string; status: string }): string | null => {
+  const user = invitee.userId as User
+  return user?.avatar || null
 }
 
 const getName = (invitee: { userId: User; status: string }): string => {

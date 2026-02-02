@@ -7,28 +7,25 @@
     <div class="px-6 pb-6">
       <div class="flex flex-col md:flex-row  items-start md:items-end -mt-20 md:-mt-16 gap-4">
         <!-- Avatar -->
-        <div class="relative ">
-          <img 
-            v-if="user.avatar"
-            :src="user.avatar" 
-            :alt="user.name"
-            class="w-40 h-40 md:w-48 md:h-48 rounded-full border-4 border-surface shadow-lg bg-surface"
-          />
-          <div
-          v-else
-          class="w-40 h-40 md:w-48 md:h-48 rounded-full bg-accent flex items-center justify-center font-bold text-4xl md:text-5xl">
-
-            <div
-            class="w-40 h-40 md:w-48 md:h-48 rounded-full border-4 border-surface shadow-lg bg-accent/50 flex items-center justify-center text-primary font-bold text-4xl md:text-5xl"
-            >
-            {{ getInitials(user.name) }}
+          <div class="relative">
+            <Avatar
+              v-if="user.avatar"
+              :avatar="user.avatar"
+              :alt="user.name"
+              :size="'xxxl'"
+              class="border-4 border-surface shadow-lg"
+            ></Avatar>
+            <img
+              v-else
+              :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=random`"
+              :alt="user.name"
+              class="w-40 h-40 md:w-48 md:h-48 rounded-full border-4 border-surface shadow-lg bg-surface"
+            />
+            <span 
+              class="absolute bottom-3 right-3 w-6 h-6 rounded-full border-2 border-surface"
+              :class="statusClass"
+            ></span>
           </div>
-        </div>
-          <span 
-            class="absolute bottom-3 right-3 w-6 h-6 rounded-full border-2 border-surface"
-            :class="statusClass"
-          ></span>
-        </div>
         
 <!-- Name and Action -->
         <div class="flex-1 flex flex-col md:flex-row md:items-center justify-between gap-4 mt-4 md:mt-0 w-full">
@@ -74,7 +71,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { User } from '../../../../lib/typings/index.typings'
-import { getInitials } from '@/helper'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   user: User

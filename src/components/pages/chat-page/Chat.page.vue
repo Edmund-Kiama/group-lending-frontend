@@ -9,20 +9,7 @@
       <!-- Header with Theme Toggle -->
       <div class="flex items-center justify-between px-4 pb-3 border-b border-secondary/20 bg-surface">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-full overflow-hidden">
-            <img
-              v-if="currentUser.avatar"
-              :src="currentUser.avatar"
-              :alt="currentUser.name"
-              class="w-10 h-10 rounded-full object-cover"
-            />
-            <div
-              v-else
-              class="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center text-accent font-medium text-sm"
-            >
-              {{ getInitials(currentUser.name) }}
-            </div>
-          </div>
+      <img src="@/assets/logo.svg" alt="Group Lender Logo" class="h-8 w-8" />
           <div>
             <h2 class="text-xl font-bold text-primary">Group Lending</h2>
           </div>
@@ -74,10 +61,12 @@ import { getInitials } from '@/helper'
 import { useCreateChatMutation } from '@/lib/apis/chat/create-chat.api'
 import { useDirectChat } from '@/lib/apis/chat/get-or-create-direct-chat.api'
 import { fetchChatById } from '@/lib/apis/chat/get-chat-by-id.api'
+import { useMarkMessagesReadMutation } from '@/lib/apis/message/mark-messages-read.api'
 
 const themeStore = useThemeStore()
 const authStore = useAuthStore()
 const createChatMutation = useCreateChatMutation()
+const markMessagesReadMutation = useMarkMessagesReadMutation()
 
 const selectedChat = ref<UIChat | null>(null)
 const isMembersSidebarOpen = ref(false)
@@ -88,9 +77,18 @@ const currentUser = computed(() => ({
   avatar: authStore.user?.avatar || null,
 }))
 
-const handleSelectChat = (chat: UIChat) => {
+const handleSelectChat = async (chat: UIChat) => {
   selectedChat.value = chat
   isMembersSidebarOpen.value = false
+  
+  // Mark messages as read when opening a chat
+  if (chat._id && chat.unreadCount && chat.unreadCount > 0) {
+    try {
+      await markMessagesReadMutation.mutateAsync({ conversationId: chat._id })
+    } catch (error) {
+      console.error('Failed to mark messages as read:', error)
+    }
+  }
 }
 
 const handleUserSelected = async (user: User) => {

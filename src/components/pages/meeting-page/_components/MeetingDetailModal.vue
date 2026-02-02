@@ -11,8 +11,17 @@
         <!-- Header with Group Info -->
         <div class="px-6 py-4 border-b border-secondary/20 flex items-start justify-between shrink-0">
           <div class="flex items-center gap-4">
-            <img 
-              :src="groupAvatar" 
+            <Avatar
+              v-if="groupAvatarValue"
+              :avatar="groupAvatarValue"
+              :alt="groupName"
+              :size="'xl'"
+              :shape="'square'"
+              class="ring-2 ring-background"
+            ></Avatar>
+            <img
+              v-else
+              :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(groupName)}&background=random`"
               :alt="groupName"
               class="w-14 h-14 rounded-xl object-cover ring-2 ring-background"
             />
@@ -89,8 +98,15 @@
               <div>
                 <p class="text-sm text-secondary">Organized by</p>
                 <div class="flex items-center gap-2 mt-1">
-                  <img 
-                    :src="creatorAvatar" 
+                  <Avatar
+                    v-if="creatorAvatarValue"
+                    :avatar="creatorAvatarValue"
+                    :alt="creatorName"
+                    :size="'md'"
+                  ></Avatar>
+                  <img
+                    v-else
+                    :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(creatorName)}&background=random`"
                     :alt="creatorName"
                     class="w-8 h-8 rounded-full object-cover"
                   />
@@ -170,6 +186,7 @@ import type { MeetingWithDetails, User } from '../../../../lib/typings/index.typ
 import InviteeList from './InviteeList.vue'
 import ResponseButtons from './ResponseButtons.vue'
 import { useAuthStore } from '@/stores/auth.store'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   isOpen: boolean
@@ -213,6 +230,11 @@ const groupAvatar = computed(() => {
   return `https://ui-avatars.com/api/?name=${encodeURIComponent(groupName.value)}&background=random`
 })
 
+const groupAvatarValue = computed(() => {
+  const group = props.meeting?.groupId as any
+  return group?.avatar || null
+})
+
 const creatorName = computed(() => {
   const creator = props.meeting?.created_by as any
   return creator?.name || 'Unknown'
@@ -222,6 +244,11 @@ const creatorAvatar = computed(() => {
   const creator = props.meeting?.created_by as any
   if (creator?.avatar) return creator.avatar
   return `https://ui-avatars.com/api/?name=${encodeURIComponent(creatorName.value)}&background=random`
+})
+
+const creatorAvatarValue = computed(() => {
+  const creator = props.meeting?.created_by as any
+  return creator?.avatar || null
 })
 
 const isCreator = computed(() => {

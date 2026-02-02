@@ -59,10 +59,18 @@
             v-if="selectedGroup"
             class="p-3 bg-surface rounded-xl border border-secondary/20 flex items-center gap-3"
           >
-            <img 
-              :src="selectedGroup.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(selectedGroup.name)}&background=random`" 
+            <Avatar
+              v-if="selectedGroup.avatar"
+              :avatar="selectedGroup.avatar"
               :alt="selectedGroup.name"
-              class="w-10 h-10 rounded-lg object-cover"
+              size="md"
+              class="rounded-lg"
+            ></Avatar>
+            <img
+              v-else
+              :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(selectedGroup.name)}&background=random`"
+              :alt="selectedGroup.name"
+              class="w-10 h-10 rounded-lg"
             />
             <div class="flex-1">
               <p class="font-medium text-primary">{{ selectedGroup.name }}</p>
@@ -138,6 +146,7 @@
 <script setup lang="ts">
 import { ref, computed, reactive, watch } from 'vue'
 import type { Group, CreateElectionRequest } from '../../../../lib/typings/index.typings'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   isOpen: boolean

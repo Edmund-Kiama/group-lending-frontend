@@ -11,7 +11,15 @@
         <!-- Header with Group Info -->
         <div class="px-6 py-4 border-b border-secondary/20 flex items-start justify-between shrink-0">
           <div class="flex items-center gap-4">
+            <Avatar
+              v-if="groupAvatar && !groupAvatar.startsWith('https://ui-avatars.com')"
+              :avatar="groupAvatar"
+              :alt="groupName"
+              :size="'lg'"
+              class="rounded-xl ring-2 ring-background"
+            ></Avatar>
             <img 
+              v-else
               :src="groupAvatar" 
               :alt="groupName"
               class="w-14 h-14 rounded-xl object-cover ring-2 ring-background"
@@ -89,7 +97,15 @@
               <div>
                 <p class="text-sm text-secondary">Organized by</p>
                 <div class="flex items-center gap-2 mt-1">
+                  <Avatar
+                    v-if="creatorAvatar && !creatorAvatar.startsWith('https://ui-avatars.com')"
+                    :avatar="creatorAvatar"
+                    :alt="creatorName"
+                    :size="'sm'"
+                    class="rounded-full"
+                  ></Avatar>
                   <img 
+                    v-else
                     :src="creatorAvatar" 
                     :alt="creatorName"
                     class="w-8 h-8 rounded-full object-cover"
@@ -162,6 +178,7 @@ import type { MeetingWithDetails, User } from '../../../../lib/typings/index.typ
 import InviteeList from './InviteeList.vue'
 import ResponseButtons from './ResponseButtons.vue'
 import { useAuthStore } from '@/stores/auth.store'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   isOpen: boolean

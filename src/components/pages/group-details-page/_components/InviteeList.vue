@@ -34,7 +34,15 @@
         <div class="flex items-center gap-3">
           <!-- Avatar -->
           <div class="relative">
+            <Avatar
+              v-if="getUserAvatar(invitee) && !getUserAvatar(invitee).startsWith('https://ui-avatars.com')"
+              :avatar="getUserAvatar(invitee)"
+              :alt="getUserName(invitee)"
+              :size="'sm'"
+              class="ring-2 ring-background"
+            ></Avatar>
             <img
+              v-else
               :src="getUserAvatar(invitee)"
               :alt="getUserName(invitee)"
               class="w-10 h-10 rounded-full object-cover ring-2 ring-background"
@@ -113,6 +121,7 @@
 import { computed } from 'vue'
 import type { User, MeetingInvitedUser } from '../../../../lib/typings/index.typings'
 import { currentUser } from '../../../../lib/mockData'
+import Avatar from '@/components/ui/Avatar.vue'
 
 // Props
 interface Props {

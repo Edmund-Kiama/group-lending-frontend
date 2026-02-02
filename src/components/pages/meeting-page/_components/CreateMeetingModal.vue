@@ -187,16 +187,12 @@
                     v-model="form.selectedMembers"
                     class="w-4 h-4 rounded border-secondary/30 text-accent focus:ring-accent/50"
                   />
-                  <div 
-                    v-if="member.avatar" 
-                    class="w-8 h-8 rounded-full overflow-hidden"
-                  >
-                    <img 
-                      :src="member.avatar" 
-                      :alt="member.name"
-                      class="w-full h-full object-cover"
-                    />
-                  </div>
+                  <Avatar
+                    v-if="member.avatar"
+                    :avatar="member.avatar"
+                    :alt="member.name"
+                    :size="'sm'"
+                  ></Avatar>
                   <div 
                     v-else
                     class="w-8 h-8 rounded-full bg-accent/20 flex items-center justify-center text-accent text-sm font-medium"
@@ -261,6 +257,7 @@ import { fetchGroupUsers } from '../../../../lib/apis/group/get-group-users.api'
 import type { Group, User, MeetingTime, GroupMemberWithUser } from '../../../../lib/typings/index.typings'
 import { useAuthStore } from '../../../../stores/auth.store'
 import { getInitials } from '@/helper'
+import Avatar from '@/components/ui/Avatar.vue'
 
 interface Props {
   isOpen: boolean
