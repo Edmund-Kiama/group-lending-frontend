@@ -434,8 +434,15 @@
                       @click="handleDeleteElection(election._id)"
                       class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-muted flex items-center gap-2"
                     >
-                      <i class="pi pi-stop-circle text-accent"></i>
+                      <i class="pi pi-trash text-red-500"></i>
                       Delete Election
+                    </button>
+                    <button
+                      @click="handleEndElection(election._id)"
+                      class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-muted flex items-center gap-2"
+                    >
+                      <i class="pi pi-stop-circle text-orange-500"></i>
+                      End Election
                     </button>
                    
                   </div>
@@ -529,6 +536,16 @@
         @delete="handleDeleteElectionSubmit"
       />
 
+      <!-- End Election Modal -->
+      <EndElectionModal
+        :is-open="showEndElectionModal"
+        :election-id="selectedElectionForEnd?.id || ''"
+        :election-name="selectedElectionForEnd?.name"
+        :loading="endElectionMutation.isPending.value"
+        @close="showEndElectionModal = false; selectedElectionForEnd = null"
+        @end="handleEndElectionSubmit"
+      />
+
       <!-- Vote Modal -->
       <VoteModal
         :is-open="showVoteModal"
@@ -595,6 +612,7 @@ import { useCreatePositionMutation } from '../../../lib/apis/position/create-pos
 import { useNominateCandidateMutation } from '../../../lib/apis/candidate/nominate-candidate.api'
 import { fetchElectionCandidates } from '../../../lib/apis/candidate/get-election-candidates.api'
 import { useDeleteElectionMutation } from '../../../lib/apis/election/delete-election.api'
+import { useEndElectionMutation } from '../../../lib/apis/election/end-election.api'
 import { useCastVoteMutation } from '../../../lib/apis/vote/cast-vote.api'
 import { useCastBulkVoteMutation, type BulkVoteRequest } from '../../../lib/apis/vote/cast-bulk-vote.api'
 import { useElectionById, fetchElectionById } from '../../../lib/apis/election/get-election-by-id.api'
@@ -610,6 +628,7 @@ import NominateCandidateModal from './_components/NominateCandidateModal.vue'
 import DeleteElectionModal from './_components/DeleteElectionModal.vue'
 import VoteModal from './_components/VoteModal.vue'
 import ElectionDetailModal from '../election-page/_components/ElectionDetailModal.vue'
+import EndElectionModal from '../election-page/_components/EndElectionModal.vue'
 import MeetingDetailModal from './_components/MeetingDetailModal.vue'
 import AddMembersModal from './_components/AddMembersModal.vue'
 import UpdateGroupModal from './_components/UpdateGroupModal.vue'
@@ -633,6 +652,8 @@ const showNominateModal = ref(false)
 const selectedElectionForNomination = ref<{ id: string; name: string } | null>(null)
 const showDeleteElectionModal = ref(false)
 const selectedElectionForDelete = ref<{ id: string; name: string } | null>(null)
+const showEndElectionModal = ref(false)
+const selectedElectionForEnd = ref<{ id: string; name: string } | null>(null)
 const showVoteModal = ref(false)
 const selectedElectionForVote = ref<{ id: string; name: string } | null>(null)
 const showElectionDetailModal = ref(false)
@@ -718,6 +739,9 @@ const nominationMutation = useNominateCandidateMutation()
 
 // End election mutation
 const deleteElectionMutation = useDeleteElectionMutation()
+
+// End election mutation
+const endElectionMutation = useEndElectionMutation()
 
 // Cast vote mutation
 const castVoteMutation = useCastVoteMutation()
@@ -984,6 +1008,30 @@ const handleDeleteElectionSubmit = async (data: { electionId: string }) => {
   } catch (err) {
     console.error('Error deleting election:', err)
     showToast('Failed to delete election', 'error')
+  }
+}
+
+// Handle end election - open modal
+const handleEndElection = (electionId: string) => {
+  activeElectionMenu.value = null
+  const election = allElections.value?.find((e: any) => e._id === electionId)
+  selectedElectionForEnd.value = { 
+    id: electionId, 
+    name: formatElectionDate(election?.date_from) + ' - ' + formatElectionDate(election?.date_to)
+  }
+  showEndElectionModal.value = true
+}
+
+// Handle end election submit
+const handleEndElectionSubmit = async (data: { electionId: string }) => {
+  try {
+    await endElectionMutation.mutateAsync(data.electionId)
+    showEndElectionModal.value = false
+    selectedElectionForEnd.value = null
+    showToast('Election ended successfully with results calculated!', 'success')
+  } catch (err) {
+    console.error('Error ending election:', err)
+    showToast('Failed to end election', 'error')
   }
 }
 
