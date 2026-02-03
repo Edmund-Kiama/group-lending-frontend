@@ -381,7 +381,7 @@
                 <span
                   :class="[
                     'px-2 py-1 text-xs rounded-full',
-                    election.status === 'active' ? 'bg-accent/50 text-accent' :
+                    election.status === 'active' ? 'bg-accent/30 text-accent' :
                     election.status === 'upcoming' ? 'bg-blue-100 text-blue-600' :
                     'bg-gray-100 text-gray-600'
                   ]"
@@ -431,11 +431,11 @@
                       Nominate Member
                     </button>
                     <button
-                      @click="handleEndElection(election._id)"
+                      @click="handleDeleteElection(election._id)"
                       class="w-full px-4 py-2 text-left text-sm text-primary hover:bg-muted flex items-center gap-2"
                     >
                       <i class="pi pi-stop-circle text-accent"></i>
-                      End Election
+                      Delete Election
                     </button>
                    
                   </div>
@@ -453,56 +453,24 @@
       </div>
 
       <!-- Delete Group Modal -->
-      <div v-if="showDeleteModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-        <div class="bg-popover rounded-lg p-6 w-full max-w-md mx-4">
-          <h3 class="text-lg font-semibold text-primary mb-2">Delete Group</h3>
-          <p class="text-secondary mb-4">
-            Are you sure you want to delete "{{ group.name }}"? This action cannot be undone and all members will be removed.
-          </p>
-          <div class="flex justify-end gap-2">
-            <button
-              @click="showDeleteModal = false"
-              class="px-4 py-2 text-secondary hover:bg-muted rounded-lg transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              @click="handleDeleteGroup"
-              :disabled="deleting"
-              class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50"
-            >
-              <i v-if="deleting" class="pi pi-spin pi-spinner mr-2"></i>
-              {{ deleting ? 'Deleting...' : 'Delete Group' }}
-            </button>
-          </div>
-        </div>
-      </div>
+      <DeleteGroupModal
+        :is-open="showDeleteModal"
+        :group-id="groupId"
+        :group-name="group?.name || ''"
+        :loading="deleting"
+        @close="showDeleteModal = false"
+        @delete="handleDeleteGroupSubmit"
+      />
 
       <!-- Leave Group Modal -->
-      <div v-if="showLeaveModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-        <div class="bg-popover rounded-lg p-6 w-full max-w-md mx-4">
-          <h3 class="text-lg font-semibold text-primary mb-2">Leave Group</h3>
-          <p class="text-secondary mb-4">
-            Are you sure you want to leave "{{ group.name }}"? You will need to be invited again to rejoin.
-          </p>
-          <div class="flex justify-end gap-2">
-            <button
-              @click="showLeaveModal = false"
-              class="px-4 py-2 text-secondary hover:bg-muted rounded-lg transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              @click="handleLeaveGroup"
-              :disabled="leaving"
-              class="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50"
-            >
-              <i v-if="leaving" class="pi pi-spin pi-spinner mr-2"></i>
-              {{ leaving ? 'Leaving...' : 'Leave Group' }}
-            </button>
-          </div>
-        </div>
-      </div>
+      <LeaveGroupModal
+        :is-open="showLeaveModal"
+        :group-id="groupId"
+        :group-name="group?.name || ''"
+        :loading="leaving"
+        @close="showLeaveModal = false"
+        @leave="handleLeaveGroupSubmit"
+      />
 
       <!-- Create Position Modal -->
       <CreatePositionModal
@@ -552,13 +520,13 @@
       />
 
       <!-- End Election Modal -->
-      <EndElectionModal
-        :is-open="showEndElectionModal"
-        :election-id="selectedElectionForEnd?.id || ''"
-        :election-name="selectedElectionForEnd?.name"
-        :loading="endElectionMutation.isPending.value"
-        @close="showEndElectionModal = false; selectedElectionForEnd = null"
-        @end="handleEndElectionSubmit"
+      <DeleteElectionModal
+        :is-open="showDeleteElectionModal"
+        :election-id="selectedElectionForDelete?.id || ''"
+        :election-name="selectedElectionForDelete?.name"
+        :loading="deleteElectionMutation.isPending.value"
+        @close="showDeleteElectionModal = false; selectedElectionForDelete = null"
+        @delete="handleDeleteElectionSubmit"
       />
 
       <!-- Vote Modal -->
@@ -578,11 +546,11 @@
         :is-open="showElectionDetailModal"
         :election="selectedElectionForDetail"
         :results="electionResults"
-        :loading="endElectionMutation.isPending.value"
+        :loading="deleteElectionMutation.isPending.value"
         @close="closeElectionDetailModal"
         @add-position="handleAddPosition"
         @vote="handleVoteFromDetail"
-        @end-election="handleEndElectionFromDetail"
+        @delete-election="handleDeleteElectionFromDetail"
       />
 
       <!-- Meeting Detail Modal -->
@@ -626,7 +594,7 @@ import { useGroupUsers, fetchGroupUsers } from '../../../lib/apis/group/get-grou
 import { useCreatePositionMutation } from '../../../lib/apis/position/create-position.api'
 import { useNominateCandidateMutation } from '../../../lib/apis/candidate/nominate-candidate.api'
 import { fetchElectionCandidates } from '../../../lib/apis/candidate/get-election-candidates.api'
-import { useEndElectionMutation } from '../../../lib/apis/election/end-election.api'
+import { useDeleteElectionMutation } from '../../../lib/apis/election/delete-election.api'
 import { useCastVoteMutation } from '../../../lib/apis/vote/cast-vote.api'
 import { useCastBulkVoteMutation, type BulkVoteRequest } from '../../../lib/apis/vote/cast-bulk-vote.api'
 import { useElectionById, fetchElectionById } from '../../../lib/apis/election/get-election-by-id.api'
@@ -639,12 +607,14 @@ import { useUploadGroupAvatar } from '../../../lib/apis/group/upload-group-avata
 import type { MeetingWithDetails } from '../../../lib/typings/index.typings'
 import CreatePositionModal from './_components/CreatePositionModal.vue'
 import NominateCandidateModal from './_components/NominateCandidateModal.vue'
-import EndElectionModal from './_components/EndElectionModal.vue'
+import DeleteElectionModal from './_components/DeleteElectionModal.vue'
 import VoteModal from './_components/VoteModal.vue'
 import ElectionDetailModal from '../election-page/_components/ElectionDetailModal.vue'
 import MeetingDetailModal from './_components/MeetingDetailModal.vue'
 import AddMembersModal from './_components/AddMembersModal.vue'
 import UpdateGroupModal from './_components/UpdateGroupModal.vue'
+import DeleteGroupModal from './_components/DeleteGroupModal.vue'
+import LeaveGroupModal from './_components/LeaveGroupModal.vue'
 import { useAuthStore } from '@/stores/auth.store'
 import Avatar from '@/components/ui/Avatar.vue'
 import { getInitials } from '@/helper'
@@ -661,8 +631,8 @@ const showCreatePositionModal = ref(false)
 const selectedElectionForPosition = ref<{ id: string; name: string } | null>(null)
 const showNominateModal = ref(false)
 const selectedElectionForNomination = ref<{ id: string; name: string } | null>(null)
-const showEndElectionModal = ref(false)
-const selectedElectionForEnd = ref<{ id: string; name: string } | null>(null)
+const showDeleteElectionModal = ref(false)
+const selectedElectionForDelete = ref<{ id: string; name: string } | null>(null)
 const showVoteModal = ref(false)
 const selectedElectionForVote = ref<{ id: string; name: string } | null>(null)
 const showElectionDetailModal = ref(false)
@@ -747,7 +717,7 @@ const createPositionMutation = useCreatePositionMutation()
 const nominationMutation = useNominateCandidateMutation()
 
 // End election mutation
-const endElectionMutation = useEndElectionMutation()
+const deleteElectionMutation = useDeleteElectionMutation()
 
 // Cast vote mutation
 const castVoteMutation = useCastVoteMutation()
@@ -851,10 +821,8 @@ const goBack = () => {
   router.push('/')
 }
 
-// Handle delete group
-const handleDeleteGroup = async () => {
-  if (!group.value) return
-  
+// Handle delete group from modal
+const handleDeleteGroupSubmit = async () => {
   try {
     await deleteGroupMutation.mutateAsync(groupId.value)
     showDeleteModal.value = false
@@ -866,10 +834,8 @@ const handleDeleteGroup = async () => {
   }
 }
 
-// Handle leave group
-const handleLeaveGroup = async () => {
-  if (!group.value) return
-  
+// Handle leave group from modal
+const handleLeaveGroupSubmit = async () => {
   try {
     await leaveGroupMutation.mutateAsync(groupId.value)
     showLeaveModal.value = false
@@ -997,27 +963,27 @@ const handleNominateCandidate = async (data: { electionId: string; positionId: s
   }
 }
 
-// Handle end election - open modal
-const handleEndElection = (electionId: string) => {
+// Handle delete election - open modal
+const handleDeleteElection = (electionId: string) => {
   activeElectionMenu.value = null
   const election = allElections.value?.find((e: any) => e._id === electionId)
-  selectedElectionForEnd.value = { 
+  selectedElectionForDelete.value = { 
     id: electionId, 
     name: formatElectionDate(election?.date_from) + ' - ' + formatElectionDate(election?.date_to)
   }
-  showEndElectionModal.value = true
+  showDeleteElectionModal.value = true
 }
 
-// Handle end election submit
-const handleEndElectionSubmit = async (data: { electionId: string }) => {
+// Handle delete election submit
+const handleDeleteElectionSubmit = async (data: { electionId: string }) => {
   try {
-    await endElectionMutation.mutateAsync(data.electionId)
-    showEndElectionModal.value = false
-    selectedElectionForEnd.value = null
-    showToast('Election ended successfully', 'success')
+    await deleteElectionMutation.mutateAsync(data.electionId)
+    showDeleteElectionModal.value = false
+    selectedElectionForDelete.value = null
+    showToast('Election Deleted successfully', 'success')
   } catch (err) {
-    console.error('Error ending election:', err)
-    showToast('Failed to end election', 'error')
+    console.error('Error deleting election:', err)
+    showToast('Failed to delete election', 'error')
   }
 }
 
@@ -1235,14 +1201,14 @@ const fetchVoteDataForPosition = async (electionId: string, positionId: string, 
   }
 }
 
-// Handle end election from election detail modal
-const handleEndElectionFromDetail = (election: ElectionWithDetails) => {
+// Handle delete election from election detail modal
+const handleDeleteElectionFromDetail = (election: ElectionWithDetails) => {
   closeElectionDetailModal()
-  selectedElectionForEnd.value = { 
+  selectedElectionForDelete.value = { 
     id: election._id, 
     name: formatElectionDate(election.date_from) + ' - ' + formatElectionDate(election.date_to)
   }
-  showEndElectionModal.value = true
+  showDeleteElectionModal.value = true
 }
 
 // Handle vote submit

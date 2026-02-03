@@ -1,6 +1,6 @@
 <template>
   <div 
-    class="bg-surface pl-2 pt-2 rounded-xl border transition-all duration-300 cursor-pointer hover:shadow-lg group relative"
+    class="bg-surface  rounded-xl border transition-all duration-300 cursor-pointer hover:shadow-lg group relative"
     :class="[
       isPast 
         ? 'border-secondary/20 opacity-75 hover:opacity-100' 
@@ -9,9 +9,10 @@
     ]"
   >
 
+  
   <div 
       v-if="showSelection"
-      class="absolute top-4 left-2 z-10 shrink-0"
+      class="absolute top-4 left-3 z-10 shrink-0"
       @click.stop
     >
       <label class="flex items-center cursor-pointer select-none">
@@ -23,12 +24,11 @@
         />
       </label>
     </div>
-   
 
     <!-- Card Content (click triggers meeting detail) -->
     <div @click="handleCardClick">
       <!-- Header with Group Info -->
-      <div class="p-4 border-b border-secondary/20 flex items-start justify-between" :class="{ 'pl-0': showSelection }">
+      <div class="p-4 border-b border-secondary/20 flex items-start justify-between">
         <!-- Selection Checkbox - Similar to notification page style -->
  
         <div class="flex items-start gap-3 flex-1 min-w-0">

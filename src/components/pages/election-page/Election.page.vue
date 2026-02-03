@@ -165,7 +165,7 @@
       :is-open="isDetailModalOpen"
       :election="selectedElection"
       :election-results="electionResults"
-      :loading="loadingDetail || endingElection"
+      :loading="loadingDetail || deletingElection"
       @close="closeDetailModal"
       @add-position="openAddPositionModal"
       @vote="openVoteModal"
@@ -216,14 +216,24 @@
       @end="handleEndElection"
     />
 
+    <!-- Single Delete Election Modal -->
+    <DeleteElectionModal
+      :is-open="isDeleteElectionModalOpen"
+      :election-id="selectedElection?._id || ''"
+      :election-name="(selectedElection?.group as any)?.name || ''"
+      :loading="deletingElection"
+      @close="closeDeleteElectionModal"
+      @delete="handleDeleteElection"
+    />
+
     <!-- Bulk End Election Confirmation Modal -->
     <ConfirmationModal
       :is-open="isBulkEndModalOpen"
       title="Delete Multiple Elections"
       :message="bulkEndConfirmationMessage"
       :is-loading="isEndingMultiple"
-      @close="closeBulkEndModal"
-      @confirm="handleBulkEndElection"
+      @close="closeBulkDeleteModal"
+      @confirm="handleBulkDeleteElection"
     />
 
     <!-- Toast Notification -->
@@ -261,13 +271,14 @@ import { fetchElectionCandidates } from '../../../lib/apis/candidate/get-electio
 import { electionMockAPI } from '../../../lib/mockData'
 import { useUserGroups } from '../../../lib/apis/group/list-user-groups.api'
 import { useAuthStore } from '../../../stores/auth.store'
-import { useEndMultipleElectionsMutation } from '../../../lib/apis/election/end-election.api'
-import { useEndElectionMutation } from '../../../lib/apis/election/end-election.api'
+import { useDeleteMultipleElectionsMutation } from '../../../lib/apis/election/delete-election.api'
+import { useDeleteElectionMutation } from '../../../lib/apis/election/delete-election.api'
 import { useCreateElectionMutation } from '../../../lib/apis/election/create-election.api'
 import { useCreatePositionMutation } from '../../../lib/apis/position/create-position.api'
 import { useNominateCandidateMutation } from '../../../lib/apis/candidate/nominate-candidate.api'
 import { useCastVoteMutation } from '../../../lib/apis/vote/cast-vote.api.ts'
 import { useCastBulkVoteMutation, type BulkVoteRequest } from '../../../lib/apis/vote/cast-bulk-vote.api.ts'
+import { useEndElectionMutation } from '../../../lib/apis/election/end-election.api'
 // import { debounce } from '@/helper'
 import ElectionFilters from './_components/ElectionFilters.vue'
 import ElectionCard from './_components/ElectionCard.vue'
@@ -277,7 +288,8 @@ import ElectionDetailModal from './_components/ElectionDetailModal.vue'
 import CreatePositionModal from './_components/CreatePositionModal.vue'
 import NominateCandidateModal from './_components/NominateCandidateModal.vue'
 import VoteModal from './_components/VoteModal.vue'
-import EndElectionModal from '../group-details-page/_components/EndElectionModal.vue'
+import DeleteElectionModal from '../group-details-page/_components/DeleteElectionModal.vue'
+import EndElectionModal from './_components/EndElectionModal.vue'
 import ConfirmationModal from '../invites-page/_components/ConfirmationModal.vue'
 import { debounce } from '@/helper'
 
@@ -313,6 +325,7 @@ const isDetailModalOpen = ref(false)
 const isPositionModalOpen = ref(false)
 const isNominateModalOpen = ref(false)
 const isVoteModalOpen = ref(false)
+const isDeleteElectionModalOpen = ref(false)
 const isEndElectionModalOpen = ref(false)
 const isBulkEndModalOpen = ref(false)
 
@@ -326,6 +339,7 @@ const creatingPosition = ref(false)
 const nominatingCandidate = ref(false)
 const castingVote = ref(false)
 const loadingDetail = ref(false)
+const deletingElection = ref(false)
 const endingElection = ref(false)
 const isLoadingMore = ref(false)
 const isEndingMultiple = ref(false)
@@ -538,7 +552,10 @@ const loadMore = () => {
 }
 
 // Bulk end election mutation
-const endMultipleElectionsMutation = useEndMultipleElectionsMutation()
+const deleteMultipleElectionsMutation = useDeleteMultipleElectionsMutation()
+
+// Single end election mutation
+const deleteElectionMutation = useDeleteElectionMutation()
 
 // Single end election mutation
 const endElectionMutation = useEndElectionMutation()
@@ -559,17 +576,17 @@ const castVoteMutation = useCastVoteMutation()
 const castBulkVoteMutation = useCastBulkVoteMutation()
 
 // Bulk end election handler
-const handleBulkEndElection = async () => {
+const handleBulkDeleteElection = async () => {
   if (isEndingMultiple.value) return
   
   const ids = Array.from(selectedIds.value)
   isEndingMultiple.value = true
   
   try {
-    await endMultipleElectionsMutation.mutateAsync(ids)
+    await deleteMultipleElectionsMutation.mutateAsync(ids)
     selectedIds.value.clear()
     selectedIds.value = new Set()
-    closeBulkEndModal()
+    closeBulkDeleteModal()
     showToast(`${ids.length} election(s) ended successfully`, 'success')
     await loadElections()
   } catch (error: any) {
@@ -585,7 +602,7 @@ const openBulkEndElectionModal = () => {
 }
 
 // Close bulk end modal
-const closeBulkEndModal = () => {
+const closeBulkDeleteModal = () => {
   isBulkEndModalOpen.value = false
 }
 
@@ -638,6 +655,10 @@ const handleCardAction = async (action: string, election: ElectionWithDetails) =
       } else {
         showToast('Failed to load election details', 'error')
       }
+      break
+    case 'delete-election':
+      selectedElection.value = election
+      isDeleteElectionModalOpen.value = true
       break
     case 'end-election':
       selectedElection.value = election
@@ -693,18 +714,37 @@ const closeDetailModal = () => {
   electionResults.value = null
 }
 
+const handleDeleteElection = async (data: { electionId: string }) => {
+  deletingElection.value = true
+  try {
+    await deleteElectionMutation.mutateAsync(data.electionId)
+    await loadElections()
+    closeDeleteElectionModal()
+    showToast('Election ended successfully', 'success')
+  } catch (error: any) {
+    showToast(error?.response?.data?.message || 'Failed to end election', 'error')
+  } finally {
+    deletingElection.value = false
+  }
+}
+
 const handleEndElection = async (data: { electionId: string }) => {
   endingElection.value = true
   try {
     await endElectionMutation.mutateAsync(data.electionId)
     await loadElections()
     closeEndElectionModal()
-    showToast('Election ended successfully', 'success')
+    showToast('Election ended successfully with results calculated!', 'success')
   } catch (error: any) {
     showToast(error?.response?.data?.message || 'Failed to end election', 'error')
   } finally {
     endingElection.value = false
   }
+}
+
+const closeEndElectionModal = () => {
+  isEndElectionModalOpen.value = false
+  selectedElection.value = null
 }
 
 const openAddPositionModal = () => {
@@ -713,7 +753,7 @@ const openAddPositionModal = () => {
 
 const openEndElectionModal = (election: ElectionWithDetails) => {
   selectedElection.value = election
-  isEndElectionModalOpen.value = true
+  isDeleteElectionModalOpen.value = true
 }
 
 const closePositionModal = () => {
@@ -776,8 +816,8 @@ const closeVoteModal = () => {
   selectedCandidates.value = []
 }
 
-const closeEndElectionModal = () => {
-  isEndElectionModalOpen.value = false
+const closeDeleteElectionModal = () => {
+  isDeleteElectionModalOpen.value = false
   selectedElection.value = null
 }
 

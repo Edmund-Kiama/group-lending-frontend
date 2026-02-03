@@ -15,7 +15,7 @@
         <!-- Selection Checkbox -->
         <div 
           v-if="showSelection"
-          class="shrink-0"
+          class="absolute top-4 left-3 z-10 shrink-0"
           @click.stop
         >
           <label class="flex items-center cursor-pointer select-none">
@@ -172,10 +172,20 @@
 
          
 
-            <!-- Delete Election -->
+            <!-- End Election -->
             <button
               v-if="canEndElection"
               @click.stop="handleAction('end-election')"
+              class="w-full px-4 py-2 text-left text-sm text-orange-600 hover:bg-orange-50 flex items-center gap-2 transition-colors"
+            >
+              <i class="pi pi-stop-circle"></i>
+              End Election
+            </button>
+
+            <!-- Delete Election -->
+            <button
+              v-if="canEndElection"
+              @click.stop="handleAction('delete-election')"
               class="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors"
             >
               <i class="pi pi-trash"></i>

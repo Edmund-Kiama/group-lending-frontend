@@ -12,7 +12,7 @@
     <!-- Selection Checkbox - Similar to notification/meeting page style -->
     <div 
       v-if="showSelection"
-      class="absolute top-4 left-2 z-10 shrink-0"
+      class="absolute top-4 left-3 z-10 shrink-0"
       @click.stop
     >
       <label class="flex items-center cursor-pointer select-none">
@@ -26,7 +26,7 @@
     </div>
 
     <!-- Header with Group Info -->
-    <div class="p-4 border-b border-secondary/20 flex items-start justify-between" :class="{ 'pl-10': showSelection }">
+    <div class="p-4 border-b border-secondary/20 flex items-start justify-between">
       <div class="flex items-start gap-3 flex-1 min-w-0">
         <!-- Group Avatar -->
         <Avatar

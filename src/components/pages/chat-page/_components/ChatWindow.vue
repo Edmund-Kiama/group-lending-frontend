@@ -99,6 +99,7 @@
       >
         <div class="flex items-center gap-3">
           <router-link
+          v-if="chat?.type==='group'"
             :to="`/group/${chatGroupId}`"
             class="flex items-center gap-3 group"
           >
@@ -121,6 +122,29 @@
               <p v-if="chat.type === 'group'" class="text-xs text-secondary">
                 {{ chat.members?.length || 0 }} members
               </p>
+            </div>
+          </router-link>
+          <router-link
+          v-else
+            :to="`/user/${getOtherParticipantId}`"
+            class="flex items-center gap-3 group"
+          >
+          <div class="w-14 h-14 rounded-full overflow-hidden">
+            <Avatar 
+            v-if="chat.avatar"
+            :avatar="chat.avatar"
+            :alt="'avatar'"
+            :size="'lg'"
+            ></Avatar>
+            <img
+            v-else
+                :src="`https://ui-avatars.com/api/?name=${encodeURIComponent(chat.name)}&background=random`"
+                :alt="chat.name"
+                class="w-14 h-14 rounded-full"
+              />
+          </div>  
+          <div>
+              <h3 class="font-medium text-primary hover:text-accent/50  transition-colors duration-250  decoration-2">{{ chat.name }}</h3>
             </div>
           </router-link>
         </div>
@@ -661,13 +685,43 @@ const handleCreateElection = async (data: { groupId: string; date_from: string; 
   }
 }
 
+const getOtherParticipantId = computed(() => {
+  if (props.chat?.type === 'direct' && props.chat.members) {
+    // Find the other participant (not current user)
+    const otherParticipant = props.chat.members.find(member => member._id !== currentUser?._id)
+    console.log("otherParticipant >>", otherParticipant)
+    console.log("otherParticipant._id >>", otherParticipant?._id)
+    console.log("typeof otherParticipant._id >>", typeof otherParticipant?._id)
+
+    if (otherParticipant?._id) {
+      // Convert to string if it's an object
+      const id = typeof otherParticipant._id === 'object'
+        ? otherParticipant._id.toString()
+        : String(otherParticipant._id)
+      console.log("final id >>", id)
+      return id
+    }
+  }
+  return null
+})
+
 // Navigate to user profile for direct chats
 const viewMoreDetails = () => {
-  if (props.chat?.type === 'direct') {
-    // TODO: Navigate to user profile page
-    // For now, we'll just close the menu
+  const otherParticipantId = getOtherParticipantId.value
+  console.log("viewMoreDetails - otherParticipantId:", otherParticipantId)
+  console.log("viewMoreDetails - typeof otherParticipantId:", typeof otherParticipantId)
+
+  if (!otherParticipantId) {
     showOptionsMenu.value = false
+    return
   }
+
+  // Ensure it's a string before routing
+  const idString = String(otherParticipantId)
+  console.log("viewMoreDetails - idString:", idString)
+
+  router.push(`/user/${idString}`)
+  showOptionsMenu.value = false
 }
 
 // Computed property for chat ID with null safety

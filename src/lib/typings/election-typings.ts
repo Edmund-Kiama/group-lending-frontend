@@ -85,9 +85,71 @@ export interface ElectionResponseData {
   message?: string
 }
 
+// Winner details for a position
+export interface ElectionWinner {
+  userId: ObjectId | User
+  candidateId: ObjectId
+  totalVotes: number
+}
+
+// Position result with candidates and vote counts
+export interface PositionResult {
+  position: {
+    _id: ObjectId
+    position: string
+    description?: string
+  }
+  candidates: Array<{
+    candidateId: ObjectId
+    userId: ObjectId | User
+    nominatedBy?: ObjectId | User
+    totalVotes: number
+  }>
+  totalVotes: number
+  totalCandidates: number
+}
+
+// Leadership awarded to a user
+export interface LeadershipAwarded {
+  userId: ObjectId
+  name?: string
+  role: string
+  groupId: ObjectId
+  positionId?: ObjectId
+}
+
+// Summary statistics for election results
+export interface ElectionResultsSummary {
+  totalPositions: number
+  totalCandidates: number
+  totalVotes: number
+  positionsWithWinners: number
+}
+
+// End election response with full results
 export interface EndElectionResponse {
   success: boolean
   message: string
+  data?: {
+    election: {
+      _id: ObjectId
+      date_from: Date | string
+      date_to: Date | string
+      groupId: ObjectId
+      groupName?: string
+      status: string
+    }
+    results: PositionResult[]
+    winners: Array<{
+      position: {
+        _id: ObjectId
+        position: string
+      }
+      winner: ElectionWinner
+    }>
+    leadershipAwarded: LeadershipAwarded[]
+    summary: ElectionResultsSummary
+  }
 }
 
 export interface ElectionResultsResponse {

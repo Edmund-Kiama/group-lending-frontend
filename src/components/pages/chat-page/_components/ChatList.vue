@@ -110,7 +110,7 @@
     <div class="flex-1 overflow-y-auto">
 
       <div v-if="isLoading" class="flex items-center justify-center py-8">
-        <div class="animate-spin rounded-full h-8 w-8"></div>
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
       </div>
 
       <div
