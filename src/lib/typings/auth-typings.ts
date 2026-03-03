@@ -1,7 +1,3 @@
-// ============================================
-// Auth Types (from backend auth controller)
-// ============================================
-
 import type { ObjectId } from './base.typings'
 import type { User } from './user-typings'
 

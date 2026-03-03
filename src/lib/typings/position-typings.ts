@@ -1,7 +1,3 @@
-// ============================================
-// Position Types (from backend Position model)
-// ============================================
-
 import type { ObjectId } from './base.typings'
 import type { User } from './user-typings'
 import type { Election } from './election-typings'
@@ -17,17 +13,12 @@ export interface Position {
   updatedAt?: Date | string
 }
 
-// Position with populated fields for display
 export interface PositionWithDetails extends Position {
   electionDetails?: Election
   creatorDetails?: User
   candidates?: CandidateWithDetails[]
   totalCandidates?: number
 }
-
-// ============================================
-// Position API Response Types
-// ============================================
 
 export interface PositionListResponse {
   success: boolean

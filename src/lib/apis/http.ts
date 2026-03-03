@@ -7,12 +7,11 @@ export const http = axios.create({
   withCredentials: true,
 })
 
-// Request interceptor to add auth token
 http.interceptors.request.use(
   (config) => {
     const authStore = useAuthStore()
     const token = authStore.getToken()
-    console.log("token >>", token)
+    console.log('token >>', token)
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
@@ -22,5 +21,5 @@ http.interceptors.request.use(
   },
   (error) => {
     return Promise.reject(error)
-  },
+  }
 )

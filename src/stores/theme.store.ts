@@ -14,15 +14,12 @@ const ACCENT_COLORS: Record<AccentColor, string> = {
 }
 
 export const useThemeStore = defineStore('theme', () => {
-  // State
   const isDark = ref(false)
   const accentColor = ref<AccentColor>('purple')
   const isLoading = ref(false)
 
-  // Get auth store for API calls
   const authStore = useAuthStore()
 
-  // Initialize theme from user data in authStore
   function loadFromUser() {
     const user = authStore.user
     if (user?.themePreferences) {
@@ -32,16 +29,13 @@ export const useThemeStore = defineStore('theme', () => {
     }
   }
 
-  // Apply theme changes to the DOM
   function applyTheme() {
-    // Apply dark mode
     if (isDark.value) {
       document.documentElement.classList.add('dark')
     } else {
       document.documentElement.classList.remove('dark')
     }
 
-    // Apply accent color CSS variable
     const accentHex = ACCENT_COLORS[accentColor.value]
     document.documentElement.style.setProperty('--color-accent-dynamic', accentHex)
     document.documentElement.style.setProperty('--color-accent', accentHex)
@@ -49,28 +43,24 @@ export const useThemeStore = defineStore('theme', () => {
     document.documentElement.style.setProperty('--color-greenbutton', accentHex)
   }
 
-  // Set accent color and save to API
   async function setAccentColor(color: AccentColor) {
     accentColor.value = color
     applyTheme()
     await saveTheme()
   }
 
-  // Toggle dark mode and save to API
   async function toggleTheme() {
     isDark.value = !isDark.value
     applyTheme()
     await saveTheme()
   }
 
-  // Set dark mode specifically
   async function setDarkMode(dark: boolean) {
     isDark.value = dark
     applyTheme()
     await saveTheme()
   }
 
-  // Save theme preferences to API
   async function saveTheme() {
     isLoading.value = true
     try {

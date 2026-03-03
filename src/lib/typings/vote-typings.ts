@@ -1,7 +1,3 @@
-// ============================================
-// Vote Types (from backend Vote model)
-// ============================================
-
 import type { ObjectId } from './base.typings'
 import type { Election } from './election-typings'
 import type { Position } from './position-typings'
@@ -16,16 +12,11 @@ export interface Vote {
   updatedAt?: Date | string
 }
 
-// Vote with populated fields for display
 export interface VoteWithDetails extends Vote {
   electionDetails?: Election
   candidateDetails?: Candidate
   positionDetails?: Position
 }
-
-// ============================================
-// Vote API Response Types
-// ============================================
 
 export interface VoteRequest {
   electionId: ObjectId

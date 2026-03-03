@@ -1,7 +1,3 @@
-// ============================================
-// User API Response Types (from backend user controller)
-// ============================================
-
 import type { ObjectId } from './base.typings'
 import type { User } from './user-typings'
 import type { Group } from './group-typings'
@@ -35,10 +31,6 @@ export interface DeleteUserResponse {
   success: boolean
   message: string
 }
-
-// ============================================
-// Group API Additional Types (from backend group controller)
-// ============================================
 
 export interface GroupResponse {
   success: boolean

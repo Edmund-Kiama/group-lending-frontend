@@ -1,7 +1,3 @@
-// ============================================
-// Group Meeting Types (from backend GroupMeeting model)
-// ============================================
-
 import type { ObjectId } from './base.typings'
 import type { User } from './user-typings'
 import type { Group } from './group-typings'
@@ -28,7 +24,6 @@ export interface GroupMeeting {
   updatedAt?: Date | string
 }
 
-// Meeting with populated fields for display
 export interface MeetingWithDetails extends GroupMeeting {
   groupDetails?: Group
   created_by: User
@@ -44,10 +39,6 @@ export interface MeetingWithDetails extends GroupMeeting {
     pending: number
   }
 }
-
-// ============================================
-// Meeting API Response Types
-// ============================================
 
 export interface MeetingListResponse {
   success: boolean
@@ -65,7 +56,7 @@ export interface CreateMeetingRequest {
   location: string
   groupId: ObjectId
   time: MeetingTime
-  invited?: ObjectId[] // Array of user IDs, empty = all group members
+  invited?: ObjectId[]
   notes?: string
 }
 

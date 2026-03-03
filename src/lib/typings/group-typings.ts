@@ -1,7 +1,3 @@
-// ============================================
-// Group Types (from backend Group model)
-// ============================================
-
 import type { ObjectId } from './base.typings'
 import type { User } from './user-typings'
 
@@ -16,7 +12,6 @@ export interface Group {
   updatedAt?: Date | string
 }
 
-// Group with comprehensive details for display
 export interface GroupWithDetails {
   _id: ObjectId
   name: string

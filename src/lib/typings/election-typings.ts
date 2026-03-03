@@ -1,7 +1,3 @@
-// ============================================
-// Election Types (from backend Election model)
-// ============================================
-
 import type { ObjectId } from './base.typings'
 import type { User } from './user-typings'
 import type { Group } from './group-typings'
@@ -20,7 +16,6 @@ export interface Election {
   updatedAt?: Date | string
 }
 
-// Election with populated fields for display
 export interface ElectionWithDetails extends Election {
   group?: Group
   created_by: User
@@ -30,7 +25,6 @@ export interface ElectionWithDetails extends Election {
   totalVotes?: number
 }
 
-// Position with candidates and vote counts (from enhanced getElectionById API)
 export interface PositionWithCandidates {
   _id: ObjectId
   position: string
@@ -43,7 +37,6 @@ export interface PositionWithCandidates {
   updatedAt?: Date | string
 }
 
-// Candidate with vote count (from enhanced getElectionById API)
 export interface CandidateWithVotes {
   _id: ObjectId
   userId: ObjectId | User
@@ -56,10 +49,6 @@ export interface CandidateWithVotes {
   createdAt?: Date | string
   updatedAt?: Date | string
 }
-
-// ============================================
-// Election API Response Types
-// ============================================
 
 export interface ElectionListResponse {
   success: boolean
@@ -85,14 +74,12 @@ export interface ElectionResponseData {
   message?: string
 }
 
-// Winner details for a position
 export interface ElectionWinner {
   userId: ObjectId | User
   candidateId: ObjectId
   totalVotes: number
 }
 
-// Position result with candidates and vote counts
 export interface PositionResult {
   position: {
     _id: ObjectId
@@ -109,7 +96,6 @@ export interface PositionResult {
   totalCandidates: number
 }
 
-// Leadership awarded to a user
 export interface LeadershipAwarded {
   userId: ObjectId
   name?: string
@@ -118,7 +104,6 @@ export interface LeadershipAwarded {
   positionId?: ObjectId
 }
 
-// Summary statistics for election results
 export interface ElectionResultsSummary {
   totalPositions: number
   totalCandidates: number
@@ -126,7 +111,6 @@ export interface ElectionResultsSummary {
   positionsWithWinners: number
 }
 
-// End election response with full results
 export interface EndElectionResponse {
   success: boolean
   message: string

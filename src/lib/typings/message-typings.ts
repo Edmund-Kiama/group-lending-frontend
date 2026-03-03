@@ -1,7 +1,3 @@
-// ============================================
-// Message Model Types (matching new backend schema)
-// ============================================
-
 import type { ObjectId } from './base.typings'
 import type { User } from './user-typings'
 import type { Chat } from './chat-typings'
@@ -18,15 +14,10 @@ export interface Message {
   updatedAt?: Date | string
 }
 
-// Message with sender details for frontend display
 export interface MessageWithDetails extends Message {
   senderDetails?: User
   isOwnMessage?: boolean
 }
-
-// ============================================
-// API Response Types
-// ============================================
 
 export interface ChatMessagesResponse {
   success: boolean
@@ -40,10 +31,6 @@ export interface ChatMessagesResponse {
     pages: number
   }
 }
-
-// ============================================
-// Message API Types (from new backend message controller)
-// ============================================
 
 export interface SendMessageRequest {
   conversationId?: ObjectId

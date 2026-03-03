@@ -15,7 +15,6 @@ app.use(VueQueryPlugin, { queryClient })
 app.use(createPinia())
 app.use(router)
 
-// Initialize theme from user preferences
 const themeStore = useThemeStore()
 themeStore.loadFromUser()
 

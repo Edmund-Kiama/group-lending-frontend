@@ -8,7 +8,10 @@
           class="fixed bottom-6 right-6 px-6 py-4 rounded-xl shadow-lg flex items-center gap-3 z-50"
           :class="toast.type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'"
         >
-          <i :class="toast.type === 'success' ? 'pi pi-check-circle' : 'pi pi-times-circle'" class="text-xl"></i>
+          <i
+            :class="toast.type === 'success' ? 'pi pi-check-circle' : 'pi pi-times-circle'"
+            class="text-xl"
+          ></i>
           <span class="font-medium">{{ toast.message }}</span>
         </div>
       </Transition>
@@ -17,7 +20,7 @@
       <div class="flex justify-end mb-4">
         <button
           @click="themeStore.toggleTheme()"
-            class="p-2 rounded-lg text-secondary text-lg hover:text-primary transition-colors"
+          class="p-2 rounded-lg text-secondary text-lg hover:text-primary transition-colors"
           :aria-label="themeStore.isDark ? 'Switch to light mode' : 'Switch to dark mode'"
         >
           <i :class="themeStore.isDark ? 'pi pi-sun' : 'pi pi-moon'"></i>
@@ -99,7 +102,7 @@
           <button
             type="submit"
             :disabled="loading"
-            class="w-full py-3 px-4 bg-muted text-primary/80 hover:text-primary hover:bg-accent/60  rounded-lg font-medium transition-all duration-200"
+            class="w-full py-3 px-4 bg-muted text-primary/80 hover:text-primary hover:bg-accent/60 rounded-lg font-medium transition-all duration-200"
           >
             <span v-if="loading" class="flex items-center justify-center">
               <i class="pi pi-spinner pi-spin mr-2"></i>
@@ -143,7 +146,7 @@
         Don't have an account?
         <router-link
           to="/signup"
-          class=" text-primary/80 hover:text-accent/60 font-medium transition-colors"
+          class="text-primary/80 hover:text-accent/60 font-medium transition-colors"
         >
           Sign up
         </router-link>
@@ -166,21 +169,19 @@ const router = useRouter()
 const form = ref({
   email: '',
   password: '',
-  rememberMe: false
+  rememberMe: false,
 })
 
 const loading = ref(false)
 const error = ref('')
 const showPassword = ref(false)
 
-// Toast state
 const toast = reactive({
   show: false,
   message: '',
-  type: 'success' as 'success' | 'error'
+  type: 'success' as 'success' | 'error',
 })
 
-// Show toast notification
 const showToast = (message: string, type: 'success' | 'error' = 'success') => {
   toast.message = message
   toast.type = type
@@ -199,7 +200,7 @@ const handleLogin = async () => {
   try {
     const response = await loginMutation.mutateAsync({
       email: form.value.email,
-      password: form.value.password
+      password: form.value.password,
     })
 
     if (response.success && response.data) {
@@ -212,49 +213,12 @@ const handleLogin = async () => {
     }
   } catch (err: any) {
     error.value = err.response?.data?.message || 'Invalid email or password. Please try again.'
-    showToast(err.response?.data?.message || 'Invalid email or password. Please try again.', 'error')
+    showToast(
+      err.response?.data?.message || 'Invalid email or password. Please try again.',
+      'error'
+    )
   } finally {
     loading.value = false
   }
 }
 </script>
-
-<style scoped>
-/* Toast transitions */
-.toast-enter-active {
-  animation: slideInRight 0.3s ease-out;
-}
-
-.toast-leave-active {
-  animation: slideOutRight 0.3s ease-in;
-}
-
-.toast-enter-from,
-.toast-leave-to {
-  opacity: 0;
-  transform: translateX(100px);
-}
-
-@keyframes slideInRight {
-  from {
-    opacity: 0;
-    transform: translateX(100px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes slideOutRight {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(100px);
-  }
-}
-</style>
-

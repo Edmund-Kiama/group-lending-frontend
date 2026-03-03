@@ -1,7 +1,3 @@
-// ============================================
-// Candidate Types (from backend Candidate model)
-// ============================================
-
 import type { ObjectId } from './base.typings'
 import type { User } from './user-typings'
 import type { Position } from './position-typings'
@@ -17,7 +13,6 @@ export interface Candidate {
   updatedAt?: Date | string
 }
 
-// Candidate with populated fields for display
 export interface CandidateWithDetails extends Candidate {
   userDetails?: User
   positionDetails?: Position
@@ -26,10 +21,6 @@ export interface CandidateWithDetails extends Candidate {
   totalVotes?: number
   hasUserVoted?: boolean
 }
-
-// ============================================
-// Candidate API Response Types
-// ============================================
 
 export interface CandidateListResponse {
   success: boolean

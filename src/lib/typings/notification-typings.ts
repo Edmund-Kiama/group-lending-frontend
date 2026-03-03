@@ -1,10 +1,7 @@
-// ============================================
-// Notification Types (from backend Notification model)
-// ============================================
-
 import type { ObjectId } from './base.typings'
 import type { User } from './user-typings'
 import type { Group } from './group-typings'
+import type { GroupMeeting } from './group-meeting-typings'
 
 export interface Notification {
   _id: ObjectId
@@ -38,21 +35,11 @@ export interface Notification {
   createdAt?: Date | string
 }
 
-// ============================================
-// Typing Indicator Types
-// ============================================
-
-import type { GroupMeeting } from './group-meeting-typings'
-
 export interface TypingIndicator {
   userId: ObjectId | User
   groupId: ObjectId | GroupMeeting
   isTyping: boolean
 }
-
-// ============================================
-// Notification API Types (from backend notification controller)
-// ============================================
 
 export interface NotificationListResponse {
   success: boolean

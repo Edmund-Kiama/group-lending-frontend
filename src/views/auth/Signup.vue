@@ -8,7 +8,10 @@
           class="fixed bottom-6 right-6 px-6 py-4 rounded-xl shadow-lg flex items-center gap-3 z-50"
           :class="toast.type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'"
         >
-          <i :class="toast.type === 'success' ? 'pi pi-check-circle' : 'pi pi-times-circle'" class="text-xl"></i>
+          <i
+            :class="toast.type === 'success' ? 'pi pi-check-circle' : 'pi pi-times-circle'"
+            class="text-xl"
+          ></i>
           <span class="font-medium">{{ toast.message }}</span>
         </div>
       </Transition>
@@ -20,7 +23,7 @@
           class="p-2 rounded-lg text-secondary text-lg hover:text-primary transition-colors"
           :aria-label="themeStore.isDark ? 'Switch to light mode' : 'Switch to dark mode'"
         >
-          <i  :class="themeStore.isDark ? 'pi pi-sun' : 'pi pi-moon'"></i>
+          <i :class="themeStore.isDark ? 'pi pi-sun' : 'pi pi-moon'"></i>
         </button>
       </div>
 
@@ -92,7 +95,9 @@
 
           <!-- Confirm Password Field -->
           <div class="space-y-2">
-            <label for="confirmPassword" class="text-sm font-medium text-primary">Confirm Password</label>
+            <label for="confirmPassword" class="text-sm font-medium text-primary"
+              >Confirm Password</label
+            >
             <div class="relative">
               <i class="pi pi-lock absolute left-3 top-1/2 -translate-y-1/2 text-secondary"></i>
               <input
@@ -121,7 +126,6 @@
               and
               <a href="#" class="text-primary/80 hover:text-accent">Privacy Policy</a>
             </label>
-
           </div>
 
           <!-- Error Message -->
@@ -133,7 +137,7 @@
           <button
             type="submit"
             :disabled="loading"
-            class="w-full py-3 px-4  bg-muted text-primary/80 hover:text-primary hover:bg-accent/60  rounded-lg font-medium focus:outline-none focus:ring-2 focus:ring-ring/60 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+            class="w-full py-3 px-4 bg-muted text-primary/80 hover:text-primary hover:bg-accent/60 rounded-lg font-medium focus:outline-none focus:ring-2 focus:ring-ring/60 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
           >
             <span v-if="loading" class="flex items-center justify-center">
               <i class="pi pi-spinner pi-spin mr-2"></i>
@@ -157,14 +161,14 @@
         <div class="grid grid-cols-2 gap-3">
           <button
             type="button"
-            class="flex items-center justify-center py-2.5 px-4 border border-input rounded-lg  bg-muted text-primary/80 hover:text-primary hover:bg-accent/60  transition-colors"
+            class="flex items-center justify-center py-2.5 px-4 border border-input rounded-lg bg-muted text-primary/80 hover:text-primary hover:bg-accent/60 transition-colors"
           >
             <i class="pi pi-google mr-2"></i>
             <span class="text-sm font-medium">Google</span>
           </button>
           <button
             type="button"
-            class="flex items-center justify-center py-2.5 px-4 border border-input rounded-lg bg-muted text-primary/80 hover:text-primary hover:bg-accent/60   transition-colors"
+            class="flex items-center justify-center py-2.5 px-4 border border-input rounded-lg bg-muted text-primary/80 hover:text-primary hover:bg-accent/60 transition-colors"
           >
             <i class="pi pi-apple mr-2"></i>
             <span class="text-sm font-medium">Apple</span>
@@ -200,7 +204,7 @@ const form = ref({
   email: '',
   password: '',
   confirmPassword: '',
-  acceptTerms: false
+  acceptTerms: false,
 })
 
 const loading = ref(false)
@@ -211,7 +215,7 @@ const showPassword = ref(false)
 const toast = reactive({
   show: false,
   message: '',
-  type: 'success' as 'success' | 'error'
+  type: 'success' as 'success' | 'error',
 })
 
 // Show toast notification
@@ -228,14 +232,14 @@ const signUpMutation = useSignUpMutation()
 
 const handleSignup = async () => {
   error.value = ''
-  
+
   // Validate passwords match
   if (form.value.password !== form.value.confirmPassword) {
     error.value = 'Passwords do not match.'
     showToast('Passwords do not match.', 'error')
     return
   }
-  
+
   // Validate password length
   if (form.value.password.length < 8) {
     error.value = 'Password must be at least 8 characters.'
@@ -249,7 +253,7 @@ const handleSignup = async () => {
     const response = await signUpMutation.mutateAsync({
       name: form.value.name,
       email: form.value.email,
-      password: form.value.password
+      password: form.value.password,
     })
 
     if (response.success) {
@@ -269,44 +273,3 @@ const handleSignup = async () => {
   }
 }
 </script>
-
-<style scoped>
-/* Toast transitions */
-.toast-enter-active {
-  animation: slideInRight 0.3s ease-out;
-}
-
-.toast-leave-active {
-  animation: slideOutRight 0.3s ease-in;
-}
-
-.toast-enter-from,
-.toast-leave-to {
-  opacity: 0;
-  transform: translateX(100px);
-}
-
-@keyframes slideInRight {
-  from {
-    opacity: 0;
-    transform: translateX(100px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes slideOutRight {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(100px);
-  }
-}
-</style>
-
-

@@ -8,7 +8,10 @@
           class="fixed bottom-6 right-6 px-6 py-4 rounded-xl shadow-lg flex items-center gap-3 z-50"
           :class="toast.type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'"
         >
-          <i :class="toast.type === 'success' ? 'pi pi-check-circle' : 'pi pi-times-circle'" class="text-xl"></i>
+          <i
+            :class="toast.type === 'success' ? 'pi pi-check-circle' : 'pi pi-times-circle'"
+            class="text-xl"
+          ></i>
           <span class="font-medium">{{ toast.message }}</span>
         </div>
       </Transition>
@@ -20,7 +23,7 @@
           class="p-2 rounded-lg text-secondary text-lg hover:text-primary transition-colors"
           :aria-label="themeStore.isDark ? 'Switch to light mode' : 'Switch to dark mode'"
         >
-          <i  :class="themeStore.isDark ? 'pi pi-sun' : 'pi pi-moon'"></i>
+          <i :class="themeStore.isDark ? 'pi pi-sun' : 'pi pi-moon'"></i>
         </button>
       </div>
 
@@ -34,13 +37,13 @@
       <div class="bg-card rounded-xl shadow-lg border border-border p-6 md:p-8">
         <!-- Success State -->
         <div v-if="success" class="text-center py-6">
-          <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <div
+            class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4"
+          >
             <i class="pi pi-check text-green-600 text-2xl"></i>
           </div>
           <h2 class="text-xl font-semibold text-foreground mb-2">Password Reset</h2>
-          <p class="text-secondary mb-6">
-            Your password has been successfully reset.
-          </p>
+          <p class="text-secondary mb-6">Your password has been successfully reset.</p>
           <router-link
             to="/login"
             class="inline-block px-6 py-3 bg-accent/70 text-primary rounded-lg hover:bg-accent/80 transition-colors"
@@ -52,12 +55,12 @@
         <!-- Form State -->
         <template v-else>
           <div class="text-center mb-6">
-            <div class="w-12 h-12 bg-muted rounded-full flex items-center justify-center mx-auto mb-3">
+            <div
+              class="w-12 h-12 bg-muted rounded-full flex items-center justify-center mx-auto mb-3"
+            >
               <i class="pi pi-lock text-secondary text-xl"></i>
             </div>
-            <p class="text-secondary text-sm">
-              Enter your new password below.
-            </p>
+            <p class="text-secondary text-sm">Enter your new password below.</p>
           </div>
 
           <form @submit.prevent="handleResetPassword" class="space-y-5">
@@ -86,7 +89,9 @@
 
             <!-- Confirm Password Field -->
             <div class="space-y-2">
-              <label for="confirmPassword" class="text-sm font-medium text-foreground">Confirm Password</label>
+              <label for="confirmPassword" class="text-sm font-medium text-foreground"
+                >Confirm Password</label
+              >
               <div class="relative">
                 <i class="pi pi-lock absolute left-3 top-1/2 -translate-y-1/2 text-secondary"></i>
                 <input
@@ -108,7 +113,10 @@
             </div>
 
             <!-- Password Mismatch Error -->
-            <div v-if="passwordMismatch" class="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+            <div
+              v-if="passwordMismatch"
+              class="p-3 rounded-lg bg-destructive/10 text-destructive text-sm"
+            >
               Passwords do not match
             </div>
 
@@ -159,7 +167,7 @@ const resetToken = route.params.resetToken as string
 
 const form = ref({
   password: '',
-  confirmPassword: ''
+  confirmPassword: '',
 })
 
 const showPassword = ref(false)
@@ -172,7 +180,7 @@ const success = ref(false)
 const toast = reactive({
   show: false,
   message: '',
-  type: 'success' as 'success' | 'error'
+  type: 'success' as 'success' | 'error',
 })
 
 // Show toast notification
@@ -186,15 +194,14 @@ const showToast = (message: string, type: 'success' | 'error' = 'success') => {
 }
 
 const passwordMismatch = computed(() => {
-  return form.value.confirmPassword !== '' && 
-         form.value.password !== form.value.confirmPassword
+  return form.value.confirmPassword !== '' && form.value.password !== form.value.confirmPassword
 })
 
 const resetPasswordMutation = useResetPasswordMutation(resetToken)
 
 const handleResetPassword = async () => {
   error.value = ''
-  
+
   if (passwordMismatch.value) {
     error.value = 'Passwords do not match'
     showToast('Passwords do not match', 'error')
@@ -211,7 +218,7 @@ const handleResetPassword = async () => {
 
   try {
     const response = await resetPasswordMutation.mutateAsync({
-      password: form.value.password
+      password: form.value.password,
     })
 
     if (response.success) {
@@ -229,43 +236,3 @@ const handleResetPassword = async () => {
   }
 }
 </script>
-
-<style scoped>
-/* Toast transitions */
-.toast-enter-active {
-  animation: slideInRight 0.3s ease-out;
-}
-
-.toast-leave-active {
-  animation: slideOutRight 0.3s ease-in;
-}
-
-.toast-enter-from,
-.toast-leave-to {
-  opacity: 0;
-  transform: translateX(100px);
-}
-
-@keyframes slideInRight {
-  from {
-    opacity: 0;
-    transform: translateX(100px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes slideOutRight {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(100px);
-  }
-}
-</style>
-

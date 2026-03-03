@@ -7,17 +7,15 @@ import type {
   ObjectId,
 } from '@/lib/typings/index.typings'
 
-// Single invite creation
 const createInvite = async (payload: CreateInviteRequest): Promise<GroupInvite> => {
   const { data } = await http.post<InviteResponse>('/group-invite', payload)
   return data.data
 }
 
-// Multi-select invite creation (accepts array of receiverIds)
 const createMultipleInvites = async (
   groupId: ObjectId,
   receiverIds: ObjectId[],
-  message?: string,
+  message?: string
 ): Promise<GroupInvite[]> => {
   const { data } = await http.post<any>('/group-invite', {
     groupId,

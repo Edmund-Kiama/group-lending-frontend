@@ -1,13 +1,8 @@
 <template>
   <div :class="containerClasses">
     <!-- Image Avatar -->
-    <img
-      v-if="avatarUrl"
-      :src="avatarUrl"
-      :alt="alt"
-      :class="imageClasses"
-    />
-    
+    <img v-if="avatarUrl" :src="avatarUrl" :alt="alt" :class="imageClasses" />
+
     <!-- Fallback with Initials -->
     <div v-else :class="fallbackClasses">
       {{ initials }}
@@ -32,7 +27,7 @@ const props = withDefaults(defineProps<Props>(), {
   alt: 'Avatar',
   size: 'md',
   shape: 'circle',
-  class: ''
+  class: '',
 })
 
 // Compute avatar URL with proper handling for relative paths
@@ -40,12 +35,12 @@ const avatarUrl = computed(() => {
   if (!props.avatar) {
     return null
   }
-  
+
   // Handle relative paths (uploaded avatars)
   if (props.avatar.startsWith('/') || !props.avatar.startsWith('http')) {
     return `${import.meta.env.VITE_API_BASE_URL}${props.avatar}`
   }
-  
+
   return props.avatar
 })
 
@@ -67,13 +62,13 @@ const sizeClasses = {
   lg: 'w-12 h-12 text-base',
   xl: 'w-16 h-16 text-lg',
   xxl: 'w-20 h-20 text-2xl',
-  xxxl: 'w-40 h-40 md:w-48 md:h-48 text-3xl'
+  xxxl: 'w-40 h-40 md:w-48 md:h-48 text-3xl',
 }
 
 // Shape mappings
 const shapeClasses = {
   circle: 'rounded-full',
-  square: 'rounded-lg'
+  square: 'rounded-lg',
 }
 
 // Container classes
@@ -82,7 +77,7 @@ const containerClasses = computed(() => {
   const size = sizeClasses[props.size]
   const shape = shapeClasses[props.shape]
   const custom = props.class
-  
+
   return [base, size, shape, custom].filter(Boolean).join(' ')
 })
 
@@ -104,8 +99,9 @@ const fallbackClasses = computed(() => {
     'justify-center',
     'font-medium',
     'text-accent',
-    'bg-accent/20'
-  ].filter(Boolean).join(' ')
+    'bg-accent/20',
+  ]
+    .filter(Boolean)
+    .join(' ')
 })
 </script>
-

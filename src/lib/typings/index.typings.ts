@@ -1,8 +1,3 @@
-// ============================================
-// Typings Index - Barrel file for re-exports
-// ============================================
-
-// Re-export all typings from individual files for backward compatibility
 export * from './base.typings'
 export * from './user-typings'
 export * from './auth-typings'
