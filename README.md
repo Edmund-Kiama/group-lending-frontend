@@ -1,48 +1,117 @@
-# Frontend
+# Group Lending Frontend
 
-This template should help get you started developing with Vue 3 in Vite.
+[![Vue.js](https://img.shields.io/badge/Vue.js-3.4-green)](https://vuejs.org)
+[![Vite](https://img.shields.io/badge/Vite-5.0-black.svg)](https://vite.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue.svg)](https://www.typescriptlang.org)
+[![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.3-blue.svg)](https://tailwindcss.com)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-## Recommended IDE Setup
+## Table of Contents
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+- [Group Lending Frontend](#group-lending-frontend)
+  - [Table of Contents](#table-of-contents)
+  - [🎯 Problem Solved](#-problem-solved)
+  - [✨ Features](#-features)
+  - [🔧 Tech Stack](#-tech-stack)
+  - [🚀 Quick Start](#-quick-start)
+  - [🤝 Contributing](#-contributing)
+  - [📁 Project Folder Structure](#-project-folder-structure)
+  - [📄 License](#-license)
 
-## Recommended Browser Setup
+## 🎯 Problem Solved
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
+The Group Lending Frontend addresses key engineering challenges in **community lending platforms**:
 
-## Type Support for `.vue` Imports in TS
+- **Coordination**: Group formation, member invites, meetings, and democratic elections/voting.
+- **Real-time Interaction**: Chats, notifications for seamless collaboration.
+- **Scalability & Security**: Handle growing user bases with protected sensitive data (e.g., profiles, votes).
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
+## ✨ Features
 
-## Customize configuration
+- 👥 User/Group Management (CRUD)
+- 🗳️ Elections & Voting System
+- 💬 Real-time Chat & Messages
+- 🔔 Push Notifications
+- 📅 Group Meetings & Scheduling
+- 📱 Responsive Design
+- 🔐 Role-based Access (User/Super Admin)
+- 🖼️ Profile/Image Uploads
 
-See [Vite Configuration Reference](https://vite.dev/config/).
+## 🔧 Tech Stack
 
-## Project Setup
+| Category     | Technologies                       |
+| ------------ | ---------------------------------- |
+| **Core**     | Vue 3 (Composition), TypeScript 5  |
+| **Build**    | Vite 5, esbuild                    |
+| **State**    | Pinia, Vue Router                  |
+| **UI/Style** | Tailwind CSS, shadcn/ui components |
+| **API**      | Axios, Custom Hooks                |
+| **DevTools** | ESLint, Prettier, Husky            |
 
-```sh
+## 🚀 Quick Start
+
+```bash
+# Clone & Navigate
+git clone <repo> group-lending
+cd frontend
+
+# Install
 npm install
-```
 
-### Compile and Hot-Reload for Development
-
-```sh
+# Dev Server (localhost:5173)
 npm run dev
-```
 
-### Type-Check, Compile and Minify for Production
-
-```sh
+# Build
 npm run build
+# Preview: npm run preview
 ```
 
-### Lint with [ESLint](https://eslint.org/)
+**Note**: Backend required - see `../backend/README.md` for setup before running frontend.
 
-```sh
-npm run lint
+## 🤝 Contributing
+
+Run `npm run dev` to start the development server at http://localhost:5173.
+
+## 📁 Project Folder Structure
+
 ```
+frontend/
+├── public/
+│   ├── favicon.ico
+│   └── group.jpeg
+│   └── user.jpeg
+├── src/
+│   ├── assets/
+│   │   ├── logo.svg
+│   │   └── main.css
+│   ├── components/
+│   │   ├── icons/
+│   │   ├── pages/
+│   │   └── ui/
+│   ├── helper/
+│   │   └── index.ts
+│   ├── lib/
+│   │   ├── apis/
+│   │   ├── typings/
+│   │   └── mockData.ts
+│   ├── router/
+│   │   └── index.ts
+│   ├── stores/
+│   │   ├── auth.store.ts
+│   │   └── theme.store.ts
+│   │   └── ... (election, group, chat, etc.)
+│   ├── views/
+│   │   ├── auth/
+│   │   └── nav/
+│   ├── App.vue
+│   └── main.ts
+├── index.html
+├── package.json
+├── vite.config.ts
+├── tsconfig.json
+└── ... (eslint, prettier configs)
+```
+
+## 📄 License
+
+MIT License – see [LICENSE](LICENSE).
